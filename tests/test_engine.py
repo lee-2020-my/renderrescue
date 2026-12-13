@@ -178,6 +178,13 @@ class AuditParserTests(unittest.TestCase):
         self.assertFalse(path["cvar_block"])
         self.assertEqual(path["before"]["total_samples"], 64)
 
+    def test_copy_includes_mixed_symptom_investigations(self):
+        result = diagnose(text="render crashed and noisy")
+        plan = result["copy_text"]
+        self.assertLess(plan.index("Saved/Logs"), plan.index("emissive hotspots"))
+        for finding in result["issues"]:
+            self.assertEqual(plan.count(finding["fix"]), 1)
+
     def test_warning_and_clean_copy(self):
         result = diagnose(text=PRESETS["mrq_4k_oom"]["text"])
         self.assertEqual(result["before"]["vram_gb"], 11)

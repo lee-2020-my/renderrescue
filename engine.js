@@ -358,7 +358,7 @@ issue = function flx_issue (severity, title, evidence, fix) {
 };
 
 diagnose_values = function flx_diagnose_values (values, parsed) {
-    var after, before, candidate, color, copy_lines, cvars, fix, issues, item, key, level, missing, n, noisy, over, ranked, s, signals, step, steps, stub22_seq, stub23_itr, stub24_seq, stub25_itr, stub26_seq, stub27_itr, stub28_seq, stub29_itr, stub30_seq, stub31_itr, warning;
+    var after, before, candidate, color, copy_lines, cvars, finding, fix, investigations, issues, item, key, level, missing, n, noisy, over, ranked, s, signals, step, steps, stub22_seq, stub23_itr, stub24_seq, stub25_itr, stub26_seq, stub27_itr, stub28_seq, stub29_itr, stub30_seq, stub31_itr, stub32_seq, stub33_itr, warning;
     s = normalize(values);
     signals = s["symptoms"];
     before = estimate_values(s, ESTIMATE_CONFIG);
@@ -451,17 +451,24 @@ diagnose_values = function flx_diagnose_values (values, parsed) {
             }
         }
     }
-    if ((!_pyfunc_truthy(steps))) {
-        _pymeth_append.call(steps, (ranked[0]["fix"]));
+    investigations = [];
+    stub28_seq = ranked;
+    if ((typeof stub28_seq === "object") && (!Array.isArray(stub28_seq))) { stub28_seq = Object.keys(stub28_seq);}
+    for (stub29_itr = 0; stub29_itr < stub28_seq.length; stub29_itr += 1) {
+        finding = stub28_seq[stub29_itr];
+        if (_pyfunc_truthy(((!_pyfunc_op_contains(finding["fix"], steps))) && ((!_pyfunc_op_contains(finding["fix"], investigations))))) {
+            _pymeth_append.call(investigations, finding["fix"]);
+        }
     }
+    steps = _pyfunc_op_add(investigations, steps);
     if ((!_pyfunc_truthy(after["fits_in_vram"]))) {
         _pymeth_insert.call(steps, 0, "STOP: After settings still over VRAM budget. Do not queue the sequence.");
     }
     copy_lines = [];
-    stub28_seq = steps;
-    if ((typeof stub28_seq === "object") && (!Array.isArray(stub28_seq))) { stub28_seq = Object.keys(stub28_seq);}
-    for (stub29_itr = 0; stub29_itr < stub28_seq.length; stub29_itr += 1) {
-        step = stub28_seq[stub29_itr];
+    stub30_seq = steps;
+    if ((typeof stub30_seq === "object") && (!Array.isArray(stub30_seq))) { stub30_seq = Object.keys(stub30_seq);}
+    for (stub31_itr = 0; stub31_itr < stub30_seq.length; stub31_itr += 1) {
+        step = stub30_seq[stub31_itr];
         _pymeth_append.call(copy_lines, ("; " + step));
     }
     if (_pyfunc_truthy(cvars)) {
@@ -469,10 +476,10 @@ diagnose_values = function flx_diagnose_values (values, parsed) {
         _pymeth_extend.call(copy_lines, cvars);
     }
     missing = [];
-    stub30_seq = ["resolution", "renderer", "spatial_samples", "temporal_samples", "tile_count", "vram_available_gb", "scene_complexity", "gpu_tier"];
-    if ((typeof stub30_seq === "object") && (!Array.isArray(stub30_seq))) { stub30_seq = Object.keys(stub30_seq);}
-    for (stub31_itr = 0; stub31_itr < stub30_seq.length; stub31_itr += 1) {
-        key = stub30_seq[stub31_itr];
+    stub32_seq = ["resolution", "renderer", "spatial_samples", "temporal_samples", "tile_count", "vram_available_gb", "scene_complexity", "gpu_tier"];
+    if ((typeof stub32_seq === "object") && (!Array.isArray(stub32_seq))) { stub32_seq = Object.keys(stub32_seq);}
+    for (stub33_itr = 0; stub33_itr < stub32_seq.length; stub33_itr += 1) {
+        key = stub32_seq[stub33_itr];
         if ((!_pyfunc_op_contains(key, parsed["found"]))) {
             _pymeth_append.call(missing, key);
         }

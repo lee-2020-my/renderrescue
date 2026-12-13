@@ -18,6 +18,7 @@ class BrowserParity(unittest.TestCase):
 
     def test_full_diagnoses(self):
         texts = [
+            "render crashed and noisy",
             "渲染崩了，GPU\u3000超时",
             "didn’t crash, just noisy", "it didn't crash, just noisy",
             "render crashed after a GPU driver timeout", "no GPU driver timeout",

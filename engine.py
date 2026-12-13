@@ -262,8 +262,11 @@ def diagnose_values(values, parsed):
         for item in issues:
             if item["severity"] == level:
                 ranked.append(item)
-    if not steps:
-        steps.append(ranked[0]["fix"])
+    investigations = []
+    for finding in ranked:
+        if finding["fix"] not in steps and finding["fix"] not in investigations:
+            investigations.append(finding["fix"])
+    steps = investigations + steps
     if not after["fits_in_vram"]:
         steps.insert(0, "STOP: After settings still over VRAM budget. Do not queue the sequence.")
     copy_lines = []
