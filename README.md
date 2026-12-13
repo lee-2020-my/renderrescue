@@ -8,7 +8,7 @@ RenderRescue diagnoses UE5 render problems — out of VRAM, noise, washed-out
 output, renders that take forever — and returns a ranked fix list with
 before/after estimates and a copy-paste console-variable block.
 
-## What's here (Day 1 prototype)
+## What's here (v0.3 — agent live)
 
 | File | What it is |
 |---|---|
@@ -74,3 +74,16 @@ machines is a planned iteration.
 - ASI:One agent wrapping `engine.py` (uAgents, Agentverse, Chat Protocol)
 - Real-user evidence from UE communities; iterate on feedback
 - Decide second Power-Up (Nebius vs Luxor) by feasibility test, not vibes
+
+
+## ASI:One agent
+
+RenderRescue is live on Agentverse as a hosted agent and hireable in ASI:One chat:
+
+- Chat: https://asi1.ai/ai/agent1qtx7h8yf2qg8nmcwge8h5ddyqrt00aqehahx7u7msfczhgkwg9kwwsjx4m7
+- Handle: `@renderrescue-ue5-doc`
+- Agentverse profile: https://agentverse.ai/agents/details/agent1qtx7h8yf2qg8nmcwge8h5ddyqrt00aqehahx7u7msfczhgkwg9kwwsjx4m7/profile
+
+It asks follow-up questions when the problem is underspecified, parses pasted
+logs/settings, returns ranked issues with before/after estimates and a
+copy-paste CVar block, and keeps per-sender state for follow-up tuning.

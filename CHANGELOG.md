@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.3 — 2026-12-13 (ASI:One agent live)
+
+Hosted Agentverse agent `RenderRescue UE5 Render Doctor`
+(@renderrescue-ue5-doc) deployed and tested in ASI:One chat: structured
+diagnosis for a 4K VRAM crash, follow-up tuning from remembered state
+("not crashing now but noisy"), and Chinese follow-up questions for an
+underspecified problem instead of a fabricated prescription. Demo page now
+links to the live agent instead of a coming-soon badge.
+
 ## v0.2 — 2026-12-13 (built with Shelled AI)
 
 Imported this repo into Shelled AI and iterated there, then exported, verified
