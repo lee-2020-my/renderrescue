@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.5 — 2026-12-13 (external audit fixes)
+
+Strict external audit (45/100) found the four preset cards only filled the
+form without symptoms, so three presets reported "no major failure". Presets
+now carry their symptom text and diagnose on one click. Washed-out output no
+longer cuts samples; an After estimate still over VRAM now says so instead
+of offering a copyable fix; unverified MoviePipeline CVars, r.ScreenPercentage
+and r.Streaming.PoolSize 0 removed — copy block now separates MRQ menu steps
+from verified CVars; Tile Count labelled per side (2 = 2x2 = 4 tiles);
+Lumen CVars no longer emitted for Path Tracer.
+
 ## v0.4 — 2026-12-13 (peer-feedback fix)
 
 First peer feedback (@n3hc0921): raising GPU VRAM to 16 GB left a CRITICAL

@@ -146,7 +146,6 @@ def diagnose(settings: RenderSettings | None = None, text: str = "") -> dict:
         issues.append(_issue("critical", "Peak VRAM over budget (OOM risk)", f"Estimated peak {before['vram_gb']} GB vs {s.vram_available_gb:g} GB available.", "Raise MRQ High Resolution tile count, cut spatial samples, and test at delivery resolution.", "Biggest lever on peak memory."))
         after_s.tile_count = max(s.tile_count, 4); after_s.spatial_samples = max(1, s.spatial_samples // 2)
         checklist.append("MRQ > High Resolution: Tile Count 2 means a 2x2 grid (4 tiles).")
-        cvars.append("r.ScreenPercentage 75")
     elif "oom" in s.symptoms:
         margin = round(s.vram_available_gb - before["vram_gb"], 1)
         issues.append(_issue("medium", "Estimate fits VRAM, but a crash was reported", f"Estimated peak {before['vram_gb']} GB fits in {s.vram_available_gb:g} GB with ~{margin} GB headroom, yet the input reports an out-of-memory crash. The gap usually comes from scene/texture memory this estimate does not model.", "Check texture pool and Nanite/streaming memory on one frame; keep a safety margin instead of trusting the estimate alone.", "Explains why the verdict flips when VRAM is raised."))
@@ -162,7 +161,7 @@ def diagnose(settings: RenderSettings | None = None, text: str = "") -> dict:
     if "noise" in s.symptoms:
         issues.append(_issue("medium", "Visible noise / fireflies", "Noise or fireflies were reported in the input.", "For Lumen, tune history/denoising and lighting before blindly doubling samples.", "Cleaner images with less wasted render time."))
         after_s.temporal_samples = max(after_s.temporal_samples, 4)
-        cvars.append("r.Lumen.ScreenProbeGather.Temporal.MaxFramesAccumulated 16\nr.Lumen.Reflections.HardwareRayTracing 1")
+        if s.renderer == "lumen": cvars.append("r.Lumen.ScreenProbeGather.Temporal.MaxFramesAccumulated 16")
         checklist.append("Tune Lumen history and denoising; validate bright emissives separately.")
     if "washed_out" in s.symptoms:
         issues.append(_issue("medium", "Washed-out / grey output is a color pipeline issue", "The log describes washed-out, grey, or flat output.", "Check OCIO/output color space, tonemapper settings, and fixed exposure; inspect an EXR before changing lights.", "Corrects the look without a sample-time change."))
@@ -170,7 +169,6 @@ def diagnose(settings: RenderSettings | None = None, text: str = "") -> dict:
         # Deliberately no Tonemapper.Sharpen recommendation: sharpening is not color management.
     if "texture_pool" in s.symptoms:
         issues.append(_issue("high", "Texture pool is over budget", "The input reports a texture pool budget overrun.", "Increase pool budget only if VRAM permits; otherwise reduce texture resolution/streaming pressure and use High Resolution tiles.", "Avoids cascading GPU resource failures."))
-        cvars.append("r.Streaming.PoolSize 0\n; Verify the resulting pool against available VRAM before keeping it.")
     if "flicker" in s.symptoms:
         issues.append(_issue("medium", "Temporal flicker / shimmer detected", "Flicker was reported in the input.", "Check temporal history, exposure lock, motion vectors, and denoising across a short frame range.", "More stable animation."))
     if "slow" in s.symptoms and s.total_samples < 32:
