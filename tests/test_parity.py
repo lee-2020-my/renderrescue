@@ -22,6 +22,8 @@ class BrowserParity(unittest.TestCase):
 
     def test_full_diagnoses(self):
         texts = [
+            "Render crashed, no signs of a display driver timeout",
+            "no evidence of a GPU timeout, still noisy",
             "Path Tracer spp=512", "Path Tracer spatial 1024 temporal 512",
             "render crashed and noisy",
             "渲染崩了，GPU\u3000超时",

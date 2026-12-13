@@ -131,7 +131,8 @@ def parse_fields(text):
     for name in SYMPTOMS:
         pattern = SYMPTOMS[name]
         negative = (r"(?:\b(?:no|not|without|never|(?:did|do|does|is|was|has|have|had)n['’]t)\s+"
-                    r"(?:(?:longer|more|any|crashing)\s+)*|没有|没再|没|无|不再|不是|不)"
+                    r"(?:(?:longer|more|any|crashing)\s+)*(?:(?:signs?|evidence)\s+of\s+)?"
+                    r"(?:(?:a|an|the)\s+)?|没有|没再|没|无|不再|不是|不)"
                     + "(?:" + pattern + ")")
         source = remove(SYMPTOMS["gpu_fault"], text) if name == "crash" else text
         if search(pattern, remove(negative, source)):
