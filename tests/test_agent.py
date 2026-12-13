@@ -126,7 +126,9 @@ class AgentTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(bundle["protocol"].digest, agent.protocol.digest)
         for preset in PRESETS.values():
             self.assertEqual(bundle["turn"](preset["text"], None), diagnose(text=preset["text"]))
-        for text in ["4K 渲染崩了", "渲染崩溃，GPU 超时", "渲染崩了，显存不足"]:
+        for text in ["4K 渲染崩了", "渲染崩溃，GPU 超时", "渲染崩了，显存不足",
+                     "render crashed after a GPU driver timeout", "渲染崩了，GPU\u3000超时",
+                     "didn’t crash, just noisy", "Path Tracer spp=512", "render crashed and noisy"]:
             self.assertEqual(bundle["turn"](text, None), diagnose(text=text))
         result = bundle["turn"]("4K spatial 8 temporal 8 12GB card crashing out of VRAM", None)
         follow_up = bundle["turn"]("Not crashing now but noisy", result["settings"])
