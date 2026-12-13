@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.7 — 2026-12-13 (peer-feedback fix #2)
+
+Second peer feedback (@snommaki, "Yes, smooth"): first-time visitors
+should see the result format without clicking Diagnose first. Page now
+shows a read-only example diagnosis (4K OOM case: before/after estimate,
+plain-language shot conversion, ranked finding, MRQ fix steps) above the
+form, plus a link to the GitHub README. Feedback gate complete:
+Given 2/2, Received 2/2, both notes shipped as v0.4 and v0.7.
+
 ## v0.6 — 2026-12-13 (parser audit fixes)
 
 Natural-language input now parses ("spatial 8 temporal 8, 12GB card,
