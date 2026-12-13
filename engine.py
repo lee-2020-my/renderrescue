@@ -117,7 +117,10 @@ def parse_fields(text):
         match = search("(?:" + pattern + r")\s*[=:：]?\s*(\d{1,5})\b", text)
         if match:
             values[field] = int(match[1])
-    spp = search(r"\b(?:samples\s*per\s*pixel|spp)\s*[:=]?\s*(\d{1,5})\b", text)
+    spp_label = r"\b(?:samples\s*per\s*pixel|spp)\b"
+    spp = search(spp_label + r"\s*[:=：]?\s*(\d{1,5})\b(?!\s*(?:gi?b|[x×]\s*\d))", text)
+    if not spp:
+        spp = search(r"\b(\d{1,5})[ \t]+" + spp_label, text)
     if spp and "spatial_samples" not in values and "temporal_samples" not in values:
         values["spatial_samples"] = int(spp[1])
         warnings.append("SPP alone is a spatial estimate; confirm MRQ Spatial and Temporal counts.")

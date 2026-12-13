@@ -91,6 +91,11 @@ class AgentTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn("SPP alone is a spatial estimate", reply)
         self.assertIn("square grid", reply)
 
+    async def test_memory_after_sample_label_is_not_a_sample_count(self):
+        reply = await self.send("512 samples per pixel 24 GB VRAM")
+        self.assertIn("spatial 512", reply)
+        self.assertIn("24 GB available", reply)
+
     async def test_resolved_pool_warning(self):
         await self.send("4K texture pool over budget")
         reply = await self.send("the texture pool is not over budget, 16GB card")
