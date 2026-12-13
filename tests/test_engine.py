@@ -178,7 +178,8 @@ class AuditParserTests(unittest.TestCase):
             result = diagnose(text=label)["settings"]
             self.assertEqual((result["width"], result["height"]), (64, 64))
         for label in ["tiles=2x2", "2x2 tiles", "spatial 4x4", "8x8 samples",
-                      "空间采样 8×8", "时间采样：16x16", "8×8 采样", "分块 2×2"]:
+                      "空间采样 8×8", "时间采样：16x16", "8×8 采样", "分块 2×2",
+                      "Spatial Samples\n8x8", "Temporal Samples\r\n16x16", "空间采样\n8×8"]:
             self.assertNotIn("resolution", parse_text(label)["found"])
         for label in ["3840x2160 samples per pixel: 512", "2x2 tiles 3840x2160"]:
             result = diagnose(text=label)["settings"]

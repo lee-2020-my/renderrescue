@@ -227,11 +227,11 @@ parse_fields = function flx_parse_fields (text) {
         spp = search("\\b(\\d{1,5})[ \\t]+" + spp_label, remove(pair, text));
     }
     dimensions = (_pyfunc_truthy(spp))? (remove(spp_label, text)) : (text);
-    prefix = ("(?:\\b(?:grid|samples?|spatial|temporal|sample\\s*count)\\b|\u91c7\u6837|\u5206\u5757|\u7f51\u683c|" + spp_label) + ")";
-    dimensions = remove((prefix + "(?:\\s*[:=\uff1a]\\s*|[ \\t]*)") + pair, dimensions);
     suffix = "(?:\\b(?:grid|samples?|spp)\\b|\u91c7\u6837|\u5206\u5757|\u7f51\u683c)";
     next_value = "[ \\t]*(?:count|per\\s*pixel|[:=\uff1a]|\\d+\\b(?![ \\t]*gi?b))";
     dimensions = remove(((((pair + "[ \\t]*") + suffix) + "(?!") + next_value) + ")", dimensions);
+    prefix = ("(?:\\b(?:grid|samples?|spatial|temporal|sample\\s*count)\\b|\u91c7\u6837|\u5206\u5757|\u7f51\u683c|" + spp_label) + ")";
+    dimensions = remove((prefix + "\\s*[:=\uff1a]?\\s*") + pair, dimensions);
     axes = "\\b(\\d{1,3})\\s*[x\u00d7]\\s*(\\d{1,3})\\b";
     grid_pattern = "\\b(?:tiles?|tile\\s*count)\\s*[=:\uff1a]?\\s*" + axes;
     reverse_pattern = axes + "[ \\t]*tiles?\\b(?!\\s*(?:count|[:=\uff1a]|\\d+\\b(?!\\s*[x\u00d7])))";

@@ -83,12 +83,12 @@ def parse_fields(text):
     if not spp:
         spp = search(r"\b(\d{1,5})[ \t]+" + spp_label, remove(pair, text))
     dimensions = remove(spp_label, text) if spp else text
-    prefix = r"(?:\b(?:grid|samples?|spatial|temporal|sample\s*count)\b|采样|分块|网格|" + spp_label + ")"
-    dimensions = remove(prefix + r"(?:\s*[:=：]\s*|[ \t]*)" + pair, dimensions)
-    # A trailing label ends at the line break. A memory amount isn't a sample count.
+    # Consume "8x8 samples" before allowing a label to bind across a line break.
     suffix = r"(?:\b(?:grid|samples?|spp)\b|采样|分块|网格)"
     next_value = r"[ \t]*(?:count|per\s*pixel|[:=：]|\d+\b(?![ \t]*gi?b))"
     dimensions = remove(pair + r"[ \t]*" + suffix + "(?!" + next_value + ")", dimensions)
+    prefix = r"(?:\b(?:grid|samples?|spatial|temporal|sample\s*count)\b|采样|分块|网格|" + spp_label + ")"
+    dimensions = remove(prefix + r"\s*[:=：]?\s*" + pair, dimensions)
     # Extract tile grids separately so neither "tiles 2x2" nor "2x2 tiles"
     # can replace the shot dimensions. Between two pairs prefer the smaller grid.
     axes = r"\b(\d{1,3})\s*[x×]\s*(\d{1,3})\b"
