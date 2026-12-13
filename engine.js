@@ -139,6 +139,13 @@ var _pymeth_pop = function (i, d) { // nargs: 1 2
         var e = Error(i); e.name='KeyError'; throw e;
     } else return this.pop.apply(this, arguments);
 };
+var _pymeth_remove = function (x) { // nargs: 1
+    if (!Array.isArray(this)) return this.remove.apply(this, arguments);
+    for (var i=0; i<this.length; i++) {
+        if (_pyfunc_op_equals(this[i], x)) {this.splice(i, 1); return;}
+    }
+    var e = Error(x); e.name='ValueError'; throw e;
+};
 var _pymeth_repeat = function(count) { // nargs: 0
     if (this.repeat) return this.repeat(count);
     if (count < 1) return '';
@@ -182,7 +189,7 @@ ESTIMATE_CONFIG = ({scene_vram_gb: ({low: 2.5, medium: 4.5, high: 7.0}), render_
 RESOLUTIONS = _pyfunc_create_dict("8k", [7680, 4320], "4k", [3840, 2160], "uhd", [3840, 2160], "1440p", [2560, 1440], "2k", [2560, 1440], "1080p", [1920, 1080], "720p", [1280, 720]);
 POOL = "texture\\s+(?:streaming\\s+)?pool\\s+(?:is\\s+)?";
 OVER_BUDGET = "over\\s+(?:(?:by\\s+)?\\d+(?:\\.\\d+)?\\s*[kmgt]?i?b\\s+)?budget";
-SYMPTOMS = ({oom: "\\bout of (?:video )?(?:memory|vram)\\b|\\boom\\b|\u663e\u5b58\u7206|\u7206\u663e\u5b58|\u663e\u5b58\u4e0d\u8db3|\u5185\u5b58\u4e0d\u8db3", gpu_fault: "dxgi_error_device_(?:hung|removed|reset)|gpu\\s+crash(?:ed)?|d3d\\s+device\\s+removed|\u8bbe\u5907\u79fb\u9664|\u8bbe\u5907\u6302\u8d77", noise: "\\b(?:noise|noisy|fireflies|grainy)\\b|\u566a\u70b9|\u566a\u6ce2|\u566a\u58f0", washed_out: "\\b(?:washed[ -]?out|too bright|grey|gray|flat looking)\\b|\u53d1\u7070|\u53d1\u767d|\u7070\u8499\u8499", slow: "\\b(?:slow|takes forever|hours per frame)\\b|\u592a\u6162|\u6e32\u67d3\u6162", flicker: "\\b(?:flicker(?:ing)?|shimmer(?:ing)?)\\b|\u95ea\u70c1|\u6296\u52a8|\u95ea\u5c4f", texture_pool: _pyfunc_op_add(POOL, OVER_BUDGET) + "|\u7eb9\u7406\u6c60\u8d85\u9884\u7b97"});
+SYMPTOMS = ({oom: "\\bout of (?:video )?(?:memory|vram)\\b|\\boom\\b|\u663e\u5b58\u7206|\u7206\u663e\u5b58|\u663e\u5b58(?:\u4e0d\u8db3|\u4e0d\u591f|\u8017\u5c3d|\u6ea2\u51fa)|\u5185\u5b58\u4e0d\u8db3", gpu_fault: "dxgi_error_device_(?:hung|removed|reset)|\\btdr\\b|gpu\\s*(?:crash(?:ed|es|ing)?|timed?\\s*out|\u8d85\u65f6|\u6302\u8d77|\u5d29\u6e83)|d3d\\s+device\\s+removed|\u8bbe\u5907\u79fb\u9664|\u8bbe\u5907\u6302\u8d77|\u663e\u5361\u8d85\u65f6|\u9a71\u52a8\u8d85\u65f6", crash: "\\bcrash(?:ed|es|ing)?\\b|(?:\u6e32\u67d3(?:\u65f6)?|\u5f15\u64ce)?(?:\u5d29\u6e83|\u5d29\u4e86|\u95ea\u9000)", noise: "\\b(?:noise|noisy|fireflies|grainy)\\b|\u566a\u70b9|\u566a\u6ce2|\u566a\u58f0", washed_out: "\\b(?:washed[ -]?out|too bright|grey|gray|flat looking)\\b|\u53d1\u7070|\u53d1\u767d|\u7070\u8499\u8499", slow: "\\b(?:slow|takes forever|hours per frame)\\b|\u592a\u6162|\u6e32\u67d3\u6162", flicker: "\\b(?:flicker(?:ing)?|shimmer(?:ing)?)\\b|\u95ea\u70c1|\u6296\u52a8|\u95ea\u5c4f", texture_pool: _pyfunc_op_add(POOL, OVER_BUDGET) + "|\u7eb9\u7406\u6c60\u8d85\u9884\u7b97"});
 CASES = ({mrq_4k_oom: ["MRQ 4K OOM", "Runs out of graphics memory", "4K Lumen spatial 8 temporal 8, 8GB card, out of video memory"], lumen_interior_noise: ["Lumen noise", "Fireflies and flickering light", "1440p Lumen spatial 4 temporal 8, 16GB card, noise and flicker"], path_tracer_slow: ["Path Tracer marathon", "A frame takes forever", "4K Path Tracer spatial 16 temporal 4, 24GB card, very slow"], washed_out: ["Washed-out output", "Grey or flat EXR in comp", "1080p Lumen spatial 4 temporal 4, 16GB card, washed out EXR"]});
 normalize = function flx_normalize (values) {
     var choices, high, key, low, name, s, stub1_seq, stub2_itr, stub3_tgt, stub4_seq, stub5_itr, stub6_tgt;
@@ -209,7 +216,7 @@ normalize = function flx_normalize (values) {
 };
 
 parse_fields = function flx_parse_fields (text) {
-    var denied, field, found, grid, key, label, match, memory, name, negative, pattern, resolution, rx, ry, signals, size, spp, stub10_seq, stub11_itr, stub12_seq, stub13_itr, stub14_tgt, stub15_seq, stub16_itr, stub17_tgt, stub18_seq, stub19_itr, stub7_, stub8_, stub9_, tx, ty, values, warnings, x, y;
+    var denied, field, found, grid, key, label, match, memory, name, negative, pattern, resolution, rx, ry, signals, size, source, spp, stub10_seq, stub11_itr, stub12_seq, stub13_itr, stub14_tgt, stub15_seq, stub16_itr, stub17_tgt, stub18_seq, stub19_itr, stub20_seq, stub21_itr, stub7_, stub8_, stub9_, symptom, tx, ty, values, warnings, x, y;
     text = _pymeth_replace.call(_pymeth_replace.call(text, "\u00a0", " "), "\u202f", " ");
     values = ({});
     warnings = [];
@@ -297,15 +304,26 @@ parse_fields = function flx_parse_fields (text) {
     for (stub19_itr = 0; stub19_itr < stub18_seq.length; stub19_itr += 1) {
         name = stub18_seq[stub19_itr];
         pattern = SYMPTOMS[name];
-        negative = (("(?:\\b(?:no|not|without|never)\\s+(?:(?:longer|more|any|crashing)\\s+)*|\u6ca1\u6709|\u65e0|\u4e0d\u518d|\u4e0d)" + "(?:") + pattern) + ")";
-        if (_pyfunc_truthy(search(pattern, remove(negative, text)))) {
+        negative = (("(?:\\b(?:no|not|without|never)\\s+(?:(?:longer|more|any|crashing)\\s+)*|\u6ca1\u6709|\u6ca1\u518d|\u6ca1|\u65e0|\u4e0d\u518d|\u4e0d\u662f|\u4e0d)" + "(?:") + pattern) + ")";
+        source = (_pyfunc_op_equals(name, "crash"))? (remove(SYMPTOMS["gpu_fault"], text)) : (text);
+        if (_pyfunc_truthy(search(pattern, remove(negative, source)))) {
             _pymeth_append.call(signals, name);
-        } else if (_pyfunc_truthy(search(negative, text))) {
+        } else if (_pyfunc_truthy(search(negative, source))) {
             _pymeth_append.call(denied, name);
         }
     }
-    if (_pyfunc_truthy(search("\\b(?:not|no longer|no)\\s+crash(?:ing|es)?\\b", text))) {
-        _pymeth_extend.call(denied, ["oom", "gpu_fault"]);
+    if (_pyfunc_truthy(_pyfunc_op_contains("crash", signals) && (_pyfunc_truthy(_pyfunc_op_contains("oom", signals) || _pyfunc_op_contains("gpu_fault", signals))))) {
+        _pymeth_remove.call(signals, "crash");
+    }
+    if (_pyfunc_truthy(_pyfunc_op_contains("crash", denied) || (search("(?:\u4e0d\u518d|\u4e0d|\u6ca1\u518d|\u6ca1\u6709|\u6ca1)\u5d29(?:\u4e86|\u6e83)?", text)))) {
+        stub20_seq = ["crash", "oom", "gpu_fault"];
+        if ((typeof stub20_seq === "object") && (!Array.isArray(stub20_seq))) { stub20_seq = Object.keys(stub20_seq);}
+        for (stub21_itr = 0; stub21_itr < stub20_seq.length; stub21_itr += 1) {
+            symptom = stub20_seq[stub21_itr];
+            if (_pyfunc_truthy(((!_pyfunc_op_contains(symptom, denied))) && ((!_pyfunc_op_contains(symptom, signals))))) {
+                _pymeth_append.call(denied, symptom);
+            }
+        }
     }
     if (_pyfunc_truthy(search(((POOL + "(?:within\\s+budget|(?:not|no longer)\\s+") + OVER_BUDGET) + ")", text))) {
         _pymeth_append.call(denied, "texture_pool");
@@ -340,7 +358,7 @@ issue = function flx_issue (severity, title, evidence, fix) {
 };
 
 diagnose_values = function flx_diagnose_values (values, parsed) {
-    var after, before, candidate, color, copy_lines, cvars, fix, issues, item, key, level, missing, n, noisy, over, ranked, s, signals, step, steps, stub20_seq, stub21_itr, stub22_seq, stub23_itr, stub24_seq, stub25_itr, stub26_seq, stub27_itr, stub28_seq, stub29_itr, warning;
+    var after, before, candidate, color, copy_lines, cvars, fix, issues, item, key, level, missing, n, noisy, over, ranked, s, signals, step, steps, stub22_seq, stub23_itr, stub24_seq, stub25_itr, stub26_seq, stub27_itr, stub28_seq, stub29_itr, stub30_seq, stub31_itr, warning;
     s = normalize(values);
     signals = s["symptoms"];
     before = estimate_values(s, ESTIMATE_CONFIG);
@@ -357,6 +375,9 @@ diagnose_values = function flx_diagnose_values (values, parsed) {
         }
     } else if (_pyfunc_op_contains("oom", signals)) {
         _pymeth_append.call(issues, issue("medium", "Estimate fits VRAM, but a crash was reported", "Texture and scene memory can exceed this estimate.", "Measure peak usage with stat RHI and check texture streaming before retrying."));
+    }
+    if (_pyfunc_op_contains("crash", signals)) {
+        _pymeth_append.call(issues, issue("high", "Render crash: cause unknown", "A crash alone does not identify a memory or device fault.", "Check the first error in Saved/Logs. Share a redacted excerpt around the failure."));
     }
     if (_pyfunc_op_contains("gpu_fault", signals)) {
         _pymeth_append.call(issues, issue("high", "GPU device fault: check for TDR timeout", "Device removal or a hang alone does not prove OOM.", "Inspect the surrounding GPU crash log for timeout, driver or allocation errors."));
@@ -407,24 +428,24 @@ diagnose_values = function flx_diagnose_values (values, parsed) {
         _pymeth_insert.call(issues, 0, issue("critical", "After settings still over VRAM budget", "The candidate is not safe for a full sequence.", "Reduce scene residency or output resolution and recheck one frame."));
         cvars = [];
     }
-    stub20_seq = parsed["warnings"];
-    if ((typeof stub20_seq === "object") && (!Array.isArray(stub20_seq))) { stub20_seq = Object.keys(stub20_seq);}
-    for (stub21_itr = 0; stub21_itr < stub20_seq.length; stub21_itr += 1) {
-        warning = stub20_seq[stub21_itr];
+    stub22_seq = parsed["warnings"];
+    if ((typeof stub22_seq === "object") && (!Array.isArray(stub22_seq))) { stub22_seq = Object.keys(stub22_seq);}
+    for (stub23_itr = 0; stub23_itr < stub22_seq.length; stub23_itr += 1) {
+        warning = stub22_seq[stub23_itr];
         _pymeth_append.call(issues, issue("medium", "Confirm input", "An input needs clarification.", warning));
     }
     if ((!_pyfunc_truthy(issues))) {
         _pymeth_append.call(issues, issue("low", "No dominant failure signal", "No matching fault was detected.", "Validate a short test render before committing to a sequence."));
     }
     ranked = [];
-    stub24_seq = ["critical", "high", "medium", "low"];
-    if ((typeof stub24_seq === "object") && (!Array.isArray(stub24_seq))) { stub24_seq = Object.keys(stub24_seq);}
-    for (stub25_itr = 0; stub25_itr < stub24_seq.length; stub25_itr += 1) {
-        level = stub24_seq[stub25_itr];
-        stub22_seq = issues;
-        if ((typeof stub22_seq === "object") && (!Array.isArray(stub22_seq))) { stub22_seq = Object.keys(stub22_seq);}
-        for (stub23_itr = 0; stub23_itr < stub22_seq.length; stub23_itr += 1) {
-            item = stub22_seq[stub23_itr];
+    stub26_seq = ["critical", "high", "medium", "low"];
+    if ((typeof stub26_seq === "object") && (!Array.isArray(stub26_seq))) { stub26_seq = Object.keys(stub26_seq);}
+    for (stub27_itr = 0; stub27_itr < stub26_seq.length; stub27_itr += 1) {
+        level = stub26_seq[stub27_itr];
+        stub24_seq = issues;
+        if ((typeof stub24_seq === "object") && (!Array.isArray(stub24_seq))) { stub24_seq = Object.keys(stub24_seq);}
+        for (stub25_itr = 0; stub25_itr < stub24_seq.length; stub25_itr += 1) {
+            item = stub24_seq[stub25_itr];
             if (_pyfunc_op_equals(item["severity"], level)) {
                 _pymeth_append.call(ranked, item);
             }
@@ -437,10 +458,10 @@ diagnose_values = function flx_diagnose_values (values, parsed) {
         _pymeth_insert.call(steps, 0, "STOP: After settings still over VRAM budget. Do not queue the sequence.");
     }
     copy_lines = [];
-    stub26_seq = steps;
-    if ((typeof stub26_seq === "object") && (!Array.isArray(stub26_seq))) { stub26_seq = Object.keys(stub26_seq);}
-    for (stub27_itr = 0; stub27_itr < stub26_seq.length; stub27_itr += 1) {
-        step = stub26_seq[stub27_itr];
+    stub28_seq = steps;
+    if ((typeof stub28_seq === "object") && (!Array.isArray(stub28_seq))) { stub28_seq = Object.keys(stub28_seq);}
+    for (stub29_itr = 0; stub29_itr < stub28_seq.length; stub29_itr += 1) {
+        step = stub28_seq[stub29_itr];
         _pymeth_append.call(copy_lines, ("; " + step));
     }
     if (_pyfunc_truthy(cvars)) {
@@ -448,10 +469,10 @@ diagnose_values = function flx_diagnose_values (values, parsed) {
         _pymeth_extend.call(copy_lines, cvars);
     }
     missing = [];
-    stub28_seq = ["resolution", "renderer", "spatial_samples", "temporal_samples", "tile_count", "vram_available_gb", "scene_complexity", "gpu_tier"];
-    if ((typeof stub28_seq === "object") && (!Array.isArray(stub28_seq))) { stub28_seq = Object.keys(stub28_seq);}
-    for (stub29_itr = 0; stub29_itr < stub28_seq.length; stub29_itr += 1) {
-        key = stub28_seq[stub29_itr];
+    stub30_seq = ["resolution", "renderer", "spatial_samples", "temporal_samples", "tile_count", "vram_available_gb", "scene_complexity", "gpu_tier"];
+    if ((typeof stub30_seq === "object") && (!Array.isArray(stub30_seq))) { stub30_seq = Object.keys(stub30_seq);}
+    for (stub31_itr = 0; stub31_itr < stub30_seq.length; stub31_itr += 1) {
+        key = stub30_seq[stub31_itr];
         if ((!_pyfunc_op_contains(key, parsed["found"]))) {
             _pymeth_append.call(missing, key);
         }

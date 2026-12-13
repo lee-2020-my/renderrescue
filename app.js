@@ -187,6 +187,7 @@ function restore(item) {
   fill(item.settings);
   const labels = {
     oom: "Out of video memory",
+    crash: "Render crashed",
     gpu_fault: "GPU crashed",
     texture_pool: "Texture pool over budget",
     washed_out: "Washed out",

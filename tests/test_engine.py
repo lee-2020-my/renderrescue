@@ -7,6 +7,11 @@ from engine import PRESETS, RenderSettings, diagnose, estimate, parse_text
 
 
 class TestParsing(unittest.TestCase):
+    def test_output_takes_priority_over_preview_dimensions(self):
+        result = diagnose(text="preview 1280x720 OutputWidth=3840 OutputHeight=2160 8GB card")
+        self.assertEqual(result["parsed_from_text"]["resolution"], "3840x2160")
+        self.assertFalse(result["before"]["fits_in_vram"])
+
     def test_resolution_samples_tiles_and_parsed_fields(self):
         r = parse_text("ResolutionX=7680 ResolutionY=4320 SamplesPerPixel=8 TileCountX=2 TileCountY=2")
         s = r["settings"]
@@ -15,6 +20,7 @@ class TestParsing(unittest.TestCase):
         self.assertNotIn("vram_available_gb", r["found"])
 
     def test_resolution_keywords_and_gib(self):
+        self.assertEqual(parse_text("8\u00a0GB\u202fcard")["settings"].vram_available_gb, 8)
         for label, size in (("8K", (7680, 4320)), ("2K", (2560, 1440)), ("UHD", (3840, 2160)), ("720p", (1280, 720))):
             s = parse_text(f"{label} 10 GiB VRAM")["settings"]
             self.assertEqual((s.width, s.height), size)
@@ -23,7 +29,8 @@ class TestParsing(unittest.TestCase):
     def test_signal_vocabulary_including_chinese(self):
         text = "flicker 闪烁 DXGI_ERROR_DEVICE_HUNG GPU Crashed D3D Device Removed Texture pool over budget 纹理池超预算"
         signals = parse_text(text)["signals"]
-        for signal in ("flicker", "oom", "texture_pool"):
+        self.assertNotIn("oom", signals)
+        for signal in ("flicker", "gpu_fault", "texture_pool"):
             self.assertIn(signal, signals)
 
     def test_renderer_and_spp_aliases(self):
@@ -62,7 +69,8 @@ class TestDiagnose(unittest.TestCase):
         lumen = diagnose(RenderSettings(symptoms=["noise"], renderer="lumen"))
         path = diagnose(RenderSettings(renderer="path_tracer", symptoms=["slow"]))
         self.assertIn("r.Lumen.ScreenProbeGather", lumen["cvar_block"])
-        self.assertIn("r.PathTracing.SamplesPerPixel", path["cvar_block"])
+        self.assertNotIn("r.PathTracing.SamplesPerPixel", path["cvar_block"])
+        self.assertIn("Spatial × Temporal", " ".join(path["checklist"]))
 
     def test_shot_conversion_and_defaulted_fields(self):
         d = diagnose(text="10s at 24fps 1080p")
@@ -78,10 +86,6 @@ class TestDiagnose(unittest.TestCase):
             self.assertTrue(d["issues"])
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class FeedbackRegressionTests(unittest.TestCase):
     def test_vram_raised_flips_critical_verdict(self):
         # Peer feedback 2026-12-13: raising VRAM to 16 GB left a CRITICAL
@@ -94,6 +98,30 @@ class FeedbackRegressionTests(unittest.TestCase):
 
 
 class AuditParserTests(unittest.TestCase):
+    def test_unexplained_crash_is_not_a_memory_or_device_diagnosis(self):
+        for text in ["4K 渲染崩了", "渲染崩溃", "渲染时闪退", "My render keeps crashing"]:
+            with self.subTest(text=text):
+                result = diagnose(text=text)
+                self.assertEqual(result["signals"], ["crash"])
+                self.assertIn("cause unknown", result["issues"][0]["title"])
+                self.assertEqual(result["settings"], result["after_settings"])
+
+    def test_specific_error_takes_priority_over_crash(self):
+        for text, expected in [
+            ("渲染崩了，显存不足", ["oom"]),
+            ("Render crashed: out of video memory", ["oom"]),
+            ("渲染崩溃，GPU 超时", ["gpu_fault"]),
+            ("Render crashed: TDR", ["gpu_fault"]),
+            ("GPU timeout, no OOM", ["gpu_fault"]),
+            ("no GPU crash", []),
+            ("没有GPU崩溃", []),
+            ("渲染没有崩溃，也不是显存不足", []),
+            ("不崩了，但还有噪点", ["noise"]),
+            ("No more crashes, still noisy", ["noise"]),
+        ]:
+            with self.subTest(text=text):
+                self.assertEqual(parse_text(text)["signals"], expected)
+
     def test_natural_language_sentence(self):
         d = diagnose(text="My 4K UE5 render keeps crashing out of VRAM, spatial 8 temporal 8, 12GB card, Lumen")
         self.assertEqual((d["settings"]["spatial_samples"], d["settings"]["temporal_samples"]), (8, 8))
@@ -104,3 +132,68 @@ class AuditParserTests(unittest.TestCase):
         self.assertIn("oom", diagnose(text="Out of video memory trying to allocate a rendering resource")["signals"])
         d = diagnose(text="no noise, no OOM, Bloom looks fine")
         self.assertNotIn("noise", d["signals"]); self.assertNotIn("oom", d["signals"])
+
+    def test_separate_faults_and_negation(self):
+        for text, expected in [
+            ("Not crashing now but noisy", ["noise"]),
+            ("not out of video memory", []),
+            ("Texture pool within budget", []),
+            ("TEXTURE POOL OVER 323 MiB BUDGET", ["texture_pool"]),
+            ("Texture streaming pool is over 1.5 GiB budget", ["texture_pool"]),
+            ("Bloom washed out", ["washed_out"]),
+            ("DXGI_ERROR_DEVICE_HUNG", ["gpu_fault"]),
+            ("GPU crashed out of VRAM", ["oom", "gpu_fault"]),
+            ("no OOM but noisy; no flicker", ["noise"]),
+            ("无噪点，不再爆显存，画面发灰", ["washed_out"]),
+        ]:
+            with self.subTest(text=text):
+                self.assertEqual(parse_text(text)["signals"], expected)
+        self.assertIn("TDR", diagnose(text="DXGI_ERROR_DEVICE_HUNG")["issues"][0]["title"])
+
+    def test_square_tile_aliases(self):
+        for suffix in ["TileCountX=2 TileCountY=2", "tiles=2x2", "Tile Count = 2", "tiles 2×2"]:
+            result = diagnose(text="3840x2160 " + suffix)
+            self.assertEqual(result["settings"]["tile_count"], 2)
+            self.assertEqual(result["before"], estimate(RenderSettings(3840, 2160, tile_count=2)))
+            self.assertIn("2x2 = 4 tiles", " ".join(result["checklist"]))
+        self.assertTrue(parse_text("tiles=2x3")["warnings"])
+        self.assertNotIn("tile_count", parse_text("tiles=2x3")["found"])
+
+    def test_no_change_for_noise_or_color(self):
+        for symptom in ["noisy", "flicker", "washed out", "no noise"]:
+            for memory in [6, 16]:
+                result = diagnose(text=f"4K Lumen spatial 4 temporal 8 {memory}GB card {symptom}")
+                if symptom != "no noise" or memory == 16:
+                    self.assertEqual(result["settings"], result["after_settings"])
+        path = diagnose(text="Path Tracer noisy slow 4K spatial 16 temporal 4 24GB card")
+        self.assertNotIn("Lumen", str(path["issues"] + path["checklist"]))
+        self.assertFalse(path["cvar_block"])
+        self.assertEqual(path["before"]["total_samples"], 64)
+
+    def test_warning_and_clean_copy(self):
+        result = diagnose(text=PRESETS["mrq_4k_oom"]["text"])
+        self.assertEqual(result["before"]["vram_gb"], 11)
+        self.assertEqual(result["after"]["vram_gb"], 8.3)
+        self.assertFalse(result["after"]["fits_in_vram"])
+        self.assertEqual(result["issues"][0]["title"], "After settings still over VRAM budget")
+        self.assertEqual(result["issues"][0]["severity"], "critical")
+        self.assertFalse(result["cvar_block"])
+        color = diagnose(text="Bloom washed out")
+        self.assertFalse(color["cvar_block"])
+        steps = " ".join(color["checklist"])
+        for term in ["Color Output", "OCIO", "Disable Tone Curve", "exposure", "display transform"]:
+            self.assertIn(term, steps)
+        self.assertNotIn("1x1", steps)
+
+    def test_severity_and_preset_roundtrip(self):
+        result = diagnose(text="Lumen noise Texture streaming pool over budget")
+        self.assertEqual([i["severity"] for i in result["issues"]], ["high", "medium"])
+        for preset in PRESETS.values():
+            text = diagnose(text=preset["text"])
+            structured = diagnose(preset["settings"])
+            for key in ["before", "after", "settings", "signals", "issues", "checklist", "cvar_block"]:
+                self.assertEqual(text[key], structured[key])
+
+
+if __name__ == "__main__":
+    unittest.main()
