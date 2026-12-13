@@ -57,7 +57,7 @@ def normalize(values):
     s = DEFAULTS.copy()
     s.update(values)
     for name, low, high in [["width", 320, 16384], ["height", 240, 16384],
-                            ["spatial_samples", 1, 256], ["temporal_samples", 1, 256],
+                            ["spatial_samples", 1, 99999], ["temporal_samples", 1, 99999],
                             ["tile_count", 1, 64]]:
         s[name] = max(low, min(int(s[name]), high))
     s["vram_available_gb"] = max(1, float(s["vram_available_gb"]))

@@ -34,6 +34,7 @@ class TestParsing(unittest.TestCase):
             self.assertIn(signal, signals)
 
     def test_renderer_and_spp_aliases(self):
+        self.assertEqual(diagnose(text="Path Tracer spp=512")["before"]["total_samples"], 512)
         self.assertEqual(parse_text("Path Tracer spp=4")["settings"].renderer, "path_tracer")
         self.assertEqual(parse_text("Path Tracer spp=4")["settings"].spatial_samples, 4)
 
