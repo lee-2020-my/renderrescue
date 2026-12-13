@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.4 — 2026-12-13 (peer-feedback fix)
+
+First peer feedback (@n3hc0921): raising GPU VRAM to 16 GB left a CRITICAL
+"over VRAM budget" verdict even though the estimate fit. Fixed in engine and
+page: over-budget is now judged by estimate vs available VRAM; when the
+estimate fits but a crash was reported, the verdict flips to a headroom
+explanation (scene/texture memory the estimate does not model).
+
 ## v0.3 — 2026-12-13 (ASI:One agent live)
 
 Hosted Agentverse agent `RenderRescue UE5 Render Doctor`

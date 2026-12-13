@@ -142,11 +142,15 @@ def diagnose(settings: RenderSettings | None = None, text: str = "") -> dict:
     if text and settings:
         s.symptoms = list(dict.fromkeys([*s.symptoms, *parsed["signals"]]))
     before = estimate(s); after_s = RenderSettings(**asdict(s)); issues = []; cvars = []; checklist = []
-    if "oom" in s.symptoms or not before["fits_in_vram"]:
+    if not before["fits_in_vram"]:
         issues.append(_issue("critical", "Peak VRAM over budget (OOM risk)", f"Estimated peak {before['vram_gb']} GB vs {s.vram_available_gb:g} GB available.", "Raise MRQ High Resolution tile count, cut spatial samples, and test at delivery resolution.", "Biggest lever on peak memory."))
         after_s.tile_count = max(s.tile_count, 4); after_s.spatial_samples = max(1, s.spatial_samples // 2)
         checklist.append("MRQ > High Resolution: Tile Count 2 means a 2x2 grid (4 tiles).")
         cvars.append("r.ScreenPercentage 75")
+    elif "oom" in s.symptoms:
+        margin = round(s.vram_available_gb - before["vram_gb"], 1)
+        issues.append(_issue("medium", "Estimate fits VRAM, but a crash was reported", f"Estimated peak {before['vram_gb']} GB fits in {s.vram_available_gb:g} GB with ~{margin} GB headroom, yet the input reports an out-of-memory crash. The gap usually comes from scene/texture memory this estimate does not model.", "Check texture pool and Nanite/streaming memory on one frame; keep a safety margin instead of trusting the estimate alone.", "Explains why the verdict flips when VRAM is raised."))
+        checklist.append("Compare the estimate against the real peak in the UE log (stat RHI / texture pool) before changing samples.")
     if s.total_samples >= 32:
         issues.append(_issue("high", "Sample count is doing most of the damage", f"{s.spatial_samples} spatial x {s.temporal_samples} temporal = {s.total_samples} total samples.", "Halve temporal samples first, then compare one test frame.", "Near-linear frame-time saving."))
         after_s.temporal_samples = max(1, s.temporal_samples // 2)

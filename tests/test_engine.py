@@ -80,3 +80,14 @@ class TestDiagnose(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FeedbackRegressionTests(unittest.TestCase):
+    def test_vram_raised_flips_critical_verdict(self):
+        # Peer feedback 2026-12-13: raising VRAM to 16 GB left a CRITICAL
+        # "over budget" verdict even though the estimate fit.
+        s = RenderSettings(3840, 2160, 8, 8, 1, "lumen", "high", 16, "balanced", ["oom", "slow"])
+        result = diagnose(settings=s)
+        titles = [i["title"] for i in result["issues"]]
+        self.assertNotIn("Peak VRAM over budget (OOM risk)", titles)
+        self.assertIn("Estimate fits VRAM, but a crash was reported", titles)
