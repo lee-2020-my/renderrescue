@@ -77,9 +77,11 @@ def parse_fields(text):
     warnings = []
     # A sample pair is neither an output size nor a tile grid.
     pair = r"\b(\d{1,5})\s*[x×]\s*(\d{1,5})\b"
-    group = r"(?:\b(?:grid|samples?|spatial|temporal|spp)\b|采样|分块|网格)"
-    dimensions = remove(group + r"\s*[:=：]?\s*" + pair, text)
-    dimensions = remove(pair + r"[ \t]*" + group + r"(?![ \t]*(?:count|per\s*pixel|[:=：\d]))", dimensions)
+    # Spatial/temporal introduce a value; SPP can follow a scalar count.
+    prefix = r"(?:\b(?:grid|samples?|spatial|temporal)\b|采样|分块|网格)"
+    suffix = r"(?:\b(?:grid|samples?|spp)\b|采样|分块|网格)"
+    dimensions = remove(prefix + r"[ \t]*[:=：]?[ \t]*" + pair, text)
+    dimensions = remove(pair + r"[ \t]*" + suffix + r"(?!\s*(?:count|per\s*pixel|[:=：\d]))", dimensions)
     # Extract tile grids separately so neither "tiles 2x2" nor "2x2 tiles"
     # can replace the shot dimensions. Between two pairs prefer the smaller grid.
     axes = r"\b(\d{1,3})\s*[x×]\s*(\d{1,3})\b"

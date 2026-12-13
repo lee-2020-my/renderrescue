@@ -216,14 +216,15 @@ normalize = function flx_normalize (values) {
 };
 
 parse_fields = function flx_parse_fields (text) {
-    var axes, denied, dimensions, field, found, grid, grid_pattern, group, key, label, match, memory, name, negative, pair, pattern, resolution, reverse, reverse_pattern, rx, ry, signals, size, small, source, spp, spp_label, stub10_, stub11_seq, stub12_itr, stub13_, stub14_seq, stub15_itr, stub16_tgt, stub17_seq, stub18_itr, stub19_tgt, stub20_seq, stub21_itr, stub22_seq, stub23_itr, stub7_, stub8_, stub9_, symptom, tx, ty, values, warnings, x, y;
+    var axes, denied, dimensions, field, found, grid, grid_pattern, key, label, match, memory, name, negative, pair, pattern, prefix, resolution, reverse, reverse_pattern, rx, ry, signals, size, small, source, spp, spp_label, stub10_, stub11_seq, stub12_itr, stub13_, stub14_seq, stub15_itr, stub16_tgt, stub17_seq, stub18_itr, stub19_tgt, stub20_seq, stub21_itr, stub22_seq, stub23_itr, stub7_, stub8_, stub9_, suffix, symptom, tx, ty, values, warnings, x, y;
     text = _pymeth_replace.call(((_pymeth_replace.call(_pymeth_replace.call(text, "\u00a0", " "), "\u202f", " "))), "\u3000", " ");
     values = ({});
     warnings = [];
     pair = "\\b(\\d{1,5})\\s*[x\u00d7]\\s*(\\d{1,5})\\b";
-    group = "(?:\\b(?:grid|samples?|spatial|temporal|spp)\\b|\u91c7\u6837|\u5206\u5757|\u7f51\u683c)";
-    dimensions = remove((group + "\\s*[:=\uff1a]?\\s*") + pair, text);
-    dimensions = remove(((pair + "[ \\t]*") + group) + "(?![ \\t]*(?:count|per\\s*pixel|[:=\uff1a\\d]))", dimensions);
+    prefix = "(?:\\b(?:grid|samples?|spatial|temporal)\\b|\u91c7\u6837|\u5206\u5757|\u7f51\u683c)";
+    suffix = "(?:\\b(?:grid|samples?|spp)\\b|\u91c7\u6837|\u5206\u5757|\u7f51\u683c)";
+    dimensions = remove((prefix + "[ \\t]*[:=\uff1a]?[ \\t]*") + pair, text);
+    dimensions = remove(((pair + "[ \\t]*") + suffix) + "(?!\\s*(?:count|per\\s*pixel|[:=\uff1a\\d]))", dimensions);
     axes = "\\b(\\d{1,3})\\s*[x\u00d7]\\s*(\\d{1,3})\\b";
     grid_pattern = "\\b(?:tiles?|tile\\s*count)\\s*[=:\uff1a]?\\s*" + axes;
     reverse_pattern = axes + "[ \\t]*tiles?\\b(?!\\s*(?:count|[:=\uff1a]|\\d+\\b(?!\\s*[x\u00d7])))";

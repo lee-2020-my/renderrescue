@@ -189,6 +189,14 @@ class AuditParserTests(unittest.TestCase):
         self.assertFalse(result["before"]["fits_in_vram"])
         self.assertEqual(diagnose(text="spatial 8x4\nTiles 16x16")["settings"]["tile_count"], 16)
 
+    def test_sample_labels_preserve_adjacent_dimensions(self):
+        for text in ["Resolution 3840x2160 Spatial Samples: 8", "3840x2160 Temporal Samples: 2",
+                     "512 spp 3840x2160 Path Tracer"]:
+            result = diagnose(text=text)["settings"]
+            self.assertEqual((result["width"], result["height"]), (3840, 2160))
+        self.assertEqual(diagnose(text="Tiles 2x2 Spatial Samples: 8")["settings"]["tile_count"], 2)
+        self.assertEqual(diagnose(text="512 spp 3840x2160 Path Tracer")["settings"]["spatial_samples"], 512)
+
     def test_square_tile_aliases(self):
         small = diagnose(text="tiles：2x2 Resolution 64x64")["settings"]
         self.assertEqual((small["width"], small["height"], small["tile_count"]), (64, 64, 2))
