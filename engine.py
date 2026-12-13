@@ -240,7 +240,7 @@ def diagnose_values(values, parsed):
                                "Reduce scene residency or output resolution and recheck one frame."))
         cvars = []
     for warning in parsed["warnings"]:
-        issues.append(issue("medium", "Confirm input", warning, "Check the settings before rendering."))
+        issues.append(issue("medium", "Confirm input", "An input needs clarification.", warning))
     if not issues:
         issues.append(issue("low", "No dominant failure signal", "No matching fault was detected.",
                             "Validate a short test render before committing to a sequence."))

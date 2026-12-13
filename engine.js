@@ -411,7 +411,7 @@ diagnose_values = function flx_diagnose_values (values, parsed) {
     if ((typeof stub20_seq === "object") && (!Array.isArray(stub20_seq))) { stub20_seq = Object.keys(stub20_seq);}
     for (stub21_itr = 0; stub21_itr < stub20_seq.length; stub21_itr += 1) {
         warning = stub20_seq[stub21_itr];
-        _pymeth_append.call(issues, issue("medium", "Confirm input", warning, "Check the settings before rendering."));
+        _pymeth_append.call(issues, issue("medium", "Confirm input", "An input needs clarification.", warning));
     }
     if ((!_pyfunc_truthy(issues))) {
         _pymeth_append.call(issues, issue("low", "No dominant failure signal", "No matching fault was detected.", "Validate a short test render before committing to a sequence."));

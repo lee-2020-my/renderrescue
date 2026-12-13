@@ -73,6 +73,11 @@ class AgentTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn("a crash was reported", next_turn)
         self.assertNotIn("CRITICAL", next_turn)
 
+    async def test_chat_explains_imprecise_inputs(self):
+        reply = await self.send("Path Tracer spp=64 tiles=2x3")
+        self.assertIn("SPP alone is a spatial estimate", reply)
+        self.assertIn("square grid", reply)
+
     async def test_resolved_pool_warning(self):
         await self.send("4K texture pool over budget")
         reply = await self.send("the texture pool is not over budget, 16GB card")
