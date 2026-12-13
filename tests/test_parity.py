@@ -22,6 +22,7 @@ class BrowserParity(unittest.TestCase):
 
     def test_full_diagnoses(self):
         texts = [
+            "render crashed, NVIDIA driver timed out", "no NVIDIA driver timeout",
             "渲染崩了，日志显示超时", "显示驱动程序超时",
             "256x128 Lumen spatial 4 temporal 8",
             "Render crashed after the audio driver timed out", "渲染崩了，音频驱动超时", "显卡驱动超时",
