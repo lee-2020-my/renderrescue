@@ -20,6 +20,7 @@ class TestParsing(unittest.TestCase):
         self.assertNotIn("vram_available_gb", r["found"])
 
     def test_resolution_keywords_and_gib(self):
+        self.assertEqual(parse_text("8\u00a0GB\u202fcard")["settings"].vram_available_gb, 8)
         for label, size in (("8K", (7680, 4320)), ("2K", (2560, 1440)), ("UHD", (3840, 2160)), ("720p", (1280, 720))):
             s = parse_text(f"{label} 10 GiB VRAM")["settings"]
             self.assertEqual((s.width, s.height), size)

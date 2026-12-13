@@ -14,6 +14,7 @@ class BrowserParity(unittest.TestCase):
 
     def test_full_diagnoses(self):
         texts = [
+            "4K spatial\u00a08 temporal\u202f8 8\u00a0GB card",
             "TEXTURE POOL OVER 323 MiB BUDGET",
             "preview 1280x720 ResolutionX=3840 ResolutionY=2160 8GB card",
             "", "spatial 8 temporal 8, 12GB card, crashing out of VRAM",

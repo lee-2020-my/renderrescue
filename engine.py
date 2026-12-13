@@ -66,6 +66,7 @@ def normalize(values):
 
 
 def parse_fields(text):
+    text = text.replace("\u00a0", " ").replace("\u202f", " ")
     values = {}
     warnings = []
     size = search(r"\b(\d{3,5})\s*[x×]\s*(\d{3,5})\b", text)

@@ -149,6 +149,22 @@ var _pymeth_repeat = function(count) { // nargs: 0
     }
     return result + pattern;
 };
+var _pymeth_replace = function (s1, s2, count) {  // nargs: 2 3
+    if (this.constructor !== String) return this.replace.apply(this, arguments);
+    var i = 0, i2, parts = [];
+    count = (count === undefined) ? 1e20 : count;
+    while (count > 0) {
+        i2 = this.indexOf(s1, i);
+        if (i2 >= 0) {
+            parts.push(this.slice(i, i2));
+            parts.push(s2);
+            i = i2 + s1.length;
+            count -= 1;
+        } else break;
+    }
+    parts.push(this.slice(i));
+    return parts.join('');
+};
 var _pymeth_update = function (other) { // nargs: 1
     if (this.constructor !== Object) return this.update.apply(this, arguments);
     var key, keys = Object.keys(other);
@@ -194,6 +210,7 @@ normalize = function flx_normalize (values) {
 
 parse_fields = function flx_parse_fields (text) {
     var denied, field, found, grid, key, label, match, memory, name, negative, pattern, resolution, rx, ry, signals, size, spp, stub10_seq, stub11_itr, stub12_seq, stub13_itr, stub14_tgt, stub15_seq, stub16_itr, stub17_tgt, stub18_seq, stub19_itr, stub7_, stub8_, stub9_, tx, ty, values, warnings, x, y;
+    text = _pymeth_replace.call(_pymeth_replace.call(text, "\u00a0", " "), "\u202f", " ");
     values = ({});
     warnings = [];
     size = search("\\b(\\d{3,5})\\s*[x\u00d7]\\s*(\\d{3,5})\\b", text);
