@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.8 — 2026-12-13
+
+- Generate the offline browser engine from Python. Share presets, severity ordering, one per-side Tile Count and the same budget checks with chat. Block copying when the candidate still exceeds memory.
+- Parse card sizes, positive and negative symptoms, texture budget messages and device faults separately. Replay retains symptoms and manual settings without storing pasted logs.
+- Keep sample counts for noise tests, avoid duplicate Path Tracer overrides and separate color management from exposure and display checks.
+- Put the ASI:One and web demo actions first and compute the read-only example from the same preset.
+- Add hosted ACP source, session-scoped follow-ups, a single-file export, listing badges and browser/Python parity tests. Hosting is a separate deployment.
+
 ## v0.7 — 2026-12-13 (peer-feedback fix #2)
 
 Second peer feedback (@snommaki, "Yes, smooth"): first-time visitors

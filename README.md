@@ -1,89 +1,63 @@
-# RenderRescue — UE5 Render Doctor
+# RenderRescue v0.8 — UE5 Render Doctor
 
-Merry Shipmas hackathon project. Main challenge: **Fetch.ai · Get your agent
-hired** (ASI:One). Power-Up: **Shelled AI**. Second Power-Up slot intentionally
-left open pending a Nebius/Luxor feasibility test.
+![tag:innovationlab](https://img.shields.io/badge/innovationlab-3D8BD3)
+![tag:hackathon](https://img.shields.io/badge/hackathon-5F43F1)
 
-RenderRescue diagnoses UE5 render problems — out of VRAM, noise, washed-out
-output, renders that take forever — and returns a ranked fix list with
-before/after estimates and a copy-paste console-variable block.
+[Hire on ASI:One](https://asi1.ai/ai/agent1qtx7h8yf2qg8nmcwge8h5ddyqrt00aqehahx7u7msfczhgkwg9kwwsjx4m7) · [Agentverse profile](https://agentverse.ai/agents/details/agent1qtx7h8yf2qg8nmcwge8h5ddyqrt00aqehahx7u7msfczhgkwg9kwwsjx4m7/profile) · [Web demo](https://lee-2020-my.github.io/renderrescue/)
 
-## What's here (v0.3 — agent live)
+Check a shot **before** you queue an overnight render. Paste a redacted UE5 log or Movie Render Queue settings to compare estimated memory and time, rank possible causes, and plan a one-frame test. This is a deterministic calculator, not a GPU monitor or a render service.
 
-| File | What it is |
-|---|---|
-| `engine.py` | Pure-Python diagnostic engine. No external APIs, no keys. Hard-parses pasted UE5 logs / MRQ config text, estimates peak VRAM + seconds/frame, ranks issues, emits CVar block + checklist. |
-| `index.html` | Single-file, no-dependency, no-login demo page. English UI, 4 one-click failure cases, paste-a-log diagnosis, CVar copy button. JS port of the same model/coefficients as `engine.py`. |
-| `tests/test_engine.py` | Unit tests for parsing, estimation monotonicity, and preset diagnoses. |
-| `examples/sample_log.txt` | Example pasted log for trying the parser. |
+Merry Shipmas · Fetch.ai “Get your agent hired” · Shelled AI Power-Up · Mingyang Li
 
-## Run it
+## Try it
 
-```bash
-# Demo page (any static server, or just open the file)
-python3 -m http.server 8000
-# then open http://localhost:8000/
+> My 4K UE5 render keeps crashing out of VRAM, spatial 8 temporal 8, 12GB card, Lumen
 
-# Engine CLI: paste a log on stdin, get JSON diagnosis
-cat examples/sample_log.txt | python3 engine.py
+Then, in the **same chat**:
 
-# Tests
-python3 -m unittest discover -s tests -v
+> Not crashing now but noisy
+
+The second turn should retain 3840×2160, Lumen, 8×8 samples and 12 GB. It replaces the crash with a noise check. Use `reset` to forget the shot. In the browser, choose **MRQ 4K OOM** for a separate **8 GB** example: 11.0 → 8.3 GB estimated, **still over budget**. The copy button stays disabled. Change available memory to 16 GB and diagnose again: the estimate fits, but the crash report still warrants investigation.
+
+## Run and test locally
+
+Open `index.html` next to `app.js` and `engine.js` or serve this directory with `python3 -m http.server 8000 --bind 127.0.0.1`. The web demo needs no login, packages, network requests or build step. The CLI requires Python 3.10+ and no third-party modules:
+
+```sh
+python3 engine.py < examples/sample_log.txt
 ```
 
-## Architecture
+For all tests use Python 3.10+ and Node.js 18+ on PATH:
 
-```
-pasted log / MRQ config ──► parse_text()  ──► RenderSettings + symptom signals
-form / preset settings  ───────────────────► diagnose()
-                                                ├─ estimate()  before
-                                                ├─ ranked issue rules
-                                                ├─ apply fixes ─► estimate() after
-                                                └─ CVar block + checklist
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m unittest discover -s tests -v
 ```
 
-The same core logic is intended to back three surfaces:
-1. this public no-login page (peer feedback + real users),
-2. an ASI:One / Agentverse agent (Fetch.ai challenge, uAgents + Chat Protocol),
-3. optionally a model-backed explanation layer (second Power-Up, TBD).
+The suite exercises parser and diagnosis rules, runs the shipped JavaScript against Python on identical inputs, checks for a stale bundle, and sends real ACP message objects through the handler with local storage and mocked transport. Tests do not register an agent, contact ASI:One or verify a hosted deployment.
 
-## Estimation model — read this before trusting numbers
+## Agentverse deployment
 
-All VRAM / frame-time numbers are **rough estimates** from a transparent
-heuristic in `ESTIMATE_CONFIG` (scene base memory by complexity, render-target
-memory per megapixel divided by tile factor, seconds per megapixel per sample
-by renderer). They exist for **relative before/after comparison** — "this
-change should roughly halve peak memory" — not as promises of exact times on
-real hardware. Coefficients are tunable; calibrating them against 2–3 real
-machines is a planned iteration.
-
-## Known limitations
-
-- Parser covers common MRQ/log spellings (resolution, Spatial/Temporal
-  SampleCount, TileCount / tiles=2x2, Lumen vs Path Tracer, OOM signals,
-  EN/CN symptom keywords). Exotic config formats will fall back to defaults.
-- Suggested CVars are starting points — verify each in the UE console with
-  autocomplete; availability varies by engine version and project settings.
-- No image/log-file upload yet (paste text only); no accounts, no storage.
-- ASI:One agent link and model badge on the page are honest placeholders
-  ("coming soon" / "not connected yet") until the agent is published.
-
-## Roadmap (hackathon week)
-
-- v0.1 public link + peer feedback 2/2/1 gate
-- ASI:One agent wrapping `engine.py` (uAgents, Agentverse, Chat Protocol)
-- Real-user evidence from UE communities; iterate on feedback
-- Decide second Power-Up (Nebius vs Luxor) by feasibility test, not vibes
-
-
-## ASI:One agent
-
-RenderRescue is live on Agentverse as a hosted agent and hireable in ASI:One chat:
-
-- Chat: https://asi1.ai/ai/agent1qtx7h8yf2qg8nmcwge8h5ddyqrt00aqehahx7u7msfczhgkwg9kwwsjx4m7
 - Handle: `@renderrescue-ue5-doc`
-- Agentverse profile: https://agentverse.ai/agents/details/agent1qtx7h8yf2qg8nmcwge8h5ddyqrt00aqehahx7u7msfczhgkwg9kwwsjx4m7/profile
+- Address: `agent1qtx7h8yf2qg8nmcwge8h5ddyqrt00aqehahx7u7msfczhgkwg9kwwsjx4m7`
+- This release contains the source. Publishing the site does **not** update the hosted agent. Check the **v0.8** reply prefix after deploying.
 
-It asks follow-up questions when the problem is underspecified, parses pasted
-logs/settings, returns ranked issues with before/after estimates and a
-copy-paste CVar block, and keeps per-sender state for follow-up tuning.
+1. In the existing [Hosted Agent Build tab](https://docs.agentverse.ai/v-2/documentation/create-agents/hosted-code-editor), paste `agent.py` and add `engine.py` as a second file with its exact name. **Alternatively**, for one paste run `python build.py --agent ../renderrescue_hosted.py` and paste that output alone into the hosted `agent.py`. No keys or seed are embedded. Agentverse provides the identity and protocol packages.
+2. Put [AGENTVERSE_README.md](AGENTVERSE_README.md) in the agent listing README, including both [Hackpack](https://www.fetch.ai/events/hackathons/merry-shipmas-2026-a-christmas-hackathon-by-nerdconf-x-fetch-ai/hackpack) badges. Save, run, check Agent Logs, and verify the public Innovation Lab classification.
+3. Open the ASI:One link, sign in if prompted, send both messages above and check the version and retained parameters. Confirm the full task can be completed in chat. The [Agent Chat Protocol](https://docs.agentverse.ai/v-2/documentation/getting-started/enable-chat-protocol) handler acknowledges messages, runs the calculation and replies without a model call.
+
+Only send redacted data. The handler uses Agent Storage keyed by sender and session, not process globals. It stores input settings and symptom categories, not raw logs or proposed changes. Start/end events and `reset` clear the shot. The web demo stores up to five runs locally, with no raw log; Replay restores the settings and symptoms. Clear local history on a shared computer.
+
+## One ruleset, three surfaces
+
+- `engine.py` owns the defaults, preset prompts, parser, rankings, test plan and estimates. The CLI and `agent.py` use it directly.
+- `python build.py` compiles the portable Python rules into the checked-in `engine.js` via PScript. Regenerate after changing rules and run the tests. Never hand-edit the generated file. The browser uses native regular expressions and `app.js` handles only the UI, overrides and local history. The read-only example runs the same preset as the demo.
+- Missing values default to 1080p, Lumen, 1×1 samples, one tile, medium scene, balanced GPU and 12 GB. Inspect the displayed inputs: unsupported log formats can fall back to defaults. Standalone SPP is only an estimate when explicit MRQ sample counts are absent.
+
+## Limits and UE5 checks
+
+All estimates are heuristic, **not hardware benchmarks or quality guarantees**. The model keeps scene and accumulation memory resident; only tile-local targets scale with megapixels divided by N². N is [MRQ High Resolution Tile Count per side](https://dev.epicgames.com/documentation/en-us/unreal-engine/cinematic-rendering-image-quality-settings-in-unreal-engine), so 2 means four tiles. Overlap, streaming spikes and driver allocations are not modeled. Time scales with resolution, Spatial × Temporal, renderer, scene, GPU tier and per-tile overhead. Compare unrounded memory with the budget; displayed values are rounded.
+
+Check TAA and screen-space limitations before tiling. Compare short sequences for noise and seams. [Path Tracer](https://dev.epicgames.com/documentation/en-us/unreal-engine/path-tracer-in-unreal-engine) uses MRQ sampling, not a second SPP override. Verify optional Lumen history settings on your engine version and check motion for ghosting. A GPU hang may indicate a timeout rather than memory exhaustion; inspect the [GPU crash context](https://dev.epicgames.com/documentation/unreal-engine/dealing-with-a-gpu-crash-when-using-unreal-engine).

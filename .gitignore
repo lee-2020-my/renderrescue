@@ -1,3 +1,6 @@
 .env
 __pycache__/
 *.pyc
+.venv/
+private_keys.json
+*_data.json
