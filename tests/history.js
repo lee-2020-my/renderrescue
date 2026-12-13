@@ -13,7 +13,10 @@ function element() {
     append(...items) { this.children.push(...items); },
     replaceChildren() { this.children = []; },
     scrollIntoView() {},
-    reportValidity() { return this.max == null || this.value <= this.max; },
+    reportValidity() {
+      return (this.min == null || this.value >= this.min) &&
+        (this.max == null || this.value <= this.max);
+    },
     get valueAsNumber() { return Number(this.value); },
   };
 }
@@ -23,6 +26,8 @@ for (const [tag] of page.matchAll(/<input\b[^>]*>/g)) {
   field(id).type = tag.match(/\btype="([^"]+)"/)?.[1];
   const max = tag.match(/\bmax="(\d+)"/);
   if (max) field(id).max = Number(max[1]);
+  const min = tag.match(/\bmin="(\d+)"/);
+  if (min) field(id).min = Number(min[1]);
 }
 global.document = { createElement: element, getElementById: field };
 global.window = { addEventListener() {} };
@@ -32,7 +37,7 @@ global.localStorage = {
   setItem: (key, value) => saved.set(key, value),
   removeItem: (key) => saved.delete(key),
 };
-const settings = { width: 2560, height: 1440, spatial: 4, temporal: 8,
+const settings = { width: 256, height: 128, spatial: 4, temporal: 8,
   tiles: 2, renderer: "lumen", vram: 16, gpu: "high_end" };
 saved.set("renderrescue-history", JSON.stringify([{ settings, summary: "Washed out" }]));
 require("../app.js");

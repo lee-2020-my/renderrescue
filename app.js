@@ -210,13 +210,22 @@ function legacyRuns() {
       const value = item.settings[id];
       if (typeof value === typeof DEFAULTS[key]) values[key] = value;
     }
+    const settings = run_case("", values, {}).settings;
+    const warnings = [
+      "Earlier versions did not save symptoms. Enter them again before relying on this diagnosis.",
+    ];
+    for (const [key, value] of Object.entries(values)) {
+      if (settings[key] !== value) {
+        warnings.push(`Earlier ${key}: ${value} is unsupported; using ${settings[key]}.`);
+      }
+    }
     return {
       at: item.at,
       summary: "Earlier version · settings only · " + (item.summary || ""),
-      settings: run_case("", values, {}).settings,
+      settings,
       found: {},
       signals: [],
-      warnings: ["Earlier versions did not save symptoms. Enter them again before relying on this diagnosis."],
+      warnings,
     };
   });
 }

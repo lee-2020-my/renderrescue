@@ -195,7 +195,7 @@ normalize = function flx_normalize (values) {
     var choices, high, key, low, name, s, stub1_seq, stub2_itr, stub3_tgt, stub4_seq, stub5_itr, stub6_tgt;
     s = _pymeth_copy.call(DEFAULTS);
     _pymeth_update.call(s, values);
-    stub1_seq = [["width", 320, 16384], ["height", 240, 16384], ["spatial_samples", 1, 99999], ["temporal_samples", 1, 99999], ["tile_count", 1, 64]];
+    stub1_seq = [["width", 1, 16384], ["height", 1, 16384], ["spatial_samples", 1, 99999], ["temporal_samples", 1, 99999], ["tile_count", 1, 64]];
     if ((typeof stub1_seq === "object") && (!Array.isArray(stub1_seq))) { stub1_seq = Object.keys(stub1_seq);}
     for (stub2_itr = 0; stub2_itr < stub1_seq.length; stub2_itr += 1) {
         stub3_tgt = stub1_seq[stub2_itr];
