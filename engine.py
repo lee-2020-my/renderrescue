@@ -75,16 +75,22 @@ def parse_fields(text):
     text = text.replace("\u00a0", " ").replace("\u202f", " ").replace("\u3000", " ")
     values = {}
     warnings = []
+    # A sample pair is neither an output size nor a tile grid.
+    pair = r"\b(\d{1,5})\s*[x×]\s*(\d{1,5})\b"
+    group = r"(?:\b(?:grid|samples?|spatial|temporal|spp)\b|采样|分块|网格)"
+    dimensions = remove(group + r"\s*[:=：]?\s*" + pair, text)
+    dimensions = remove(pair + r"[ \t]*" + group + r"(?![ \t]*(?:count|per\s*pixel|[:=：\d]))", dimensions)
     # Extract tile grids separately so neither "tiles 2x2" nor "2x2 tiles"
     # can replace the shot dimensions. Between two pairs prefer the smaller grid.
     axes = r"\b(\d{1,3})\s*[x×]\s*(\d{1,3})\b"
     grid_pattern = r"\b(?:tiles?|tile\s*count)\s*[=:]?\s*" + axes
-    reverse_pattern = axes + r"\s*tiles?\b(?!\s*(?:count|[:=：]|\d+\b(?!\s*[x×])))"
-    grid = search(grid_pattern, text)
-    reverse = search(reverse_pattern, text)
+    reverse_pattern = axes + r"[ \t]*tiles?\b(?!\s*(?:count|[:=：]|\d+\b(?!\s*[x×])))"
+    grid = search(grid_pattern, dimensions)
+    reverse = search(reverse_pattern, dimensions)
     if reverse and (not grid or int(reverse[1]) * int(reverse[2]) < int(grid[1]) * int(grid[2])):
         grid, grid_pattern = reverse, reverse_pattern
-    dimensions = remove(grid_pattern, text) if grid else text
+    if grid:
+        dimensions = remove(grid_pattern, dimensions)
     size = search(r"\b(\d{3,5})\s*[x×]\s*(\d{3,5})\b", dimensions)
     rx = search(r"(?:ResolutionX|OutputWidth)\s*[=:]\s*(\d{1,5})\b", text)
     ry = search(r"(?:ResolutionY|OutputHeight)\s*[=:]\s*(\d{1,5})\b", text)
@@ -100,11 +106,6 @@ def parse_fields(text):
                 label = key.upper()
                 break
         if not label:
-            # Exclude labeled grids before treating a small pair as a resolution.
-            pair = r"\b(\d{1,5})\s*[x×]\s*(\d{1,5})\b"
-            group = r"(?:\b(?:grid|samples?|spatial|temporal|spp)\b|采样|分块|网格)"
-            dimensions = remove(group + r"\s*[:=：]?\s*" + pair, dimensions)
-            dimensions = remove(pair + r"\s*" + group + r"(?!\s*(?:count|per\s*pixel|[:=：\d]))", dimensions)
             small = search(pair, dimensions)
             if small:
                 values["width"], values["height"] = int(small[1]), int(small[2])

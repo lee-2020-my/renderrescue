@@ -184,6 +184,10 @@ class AuditParserTests(unittest.TestCase):
             result = diagnose(text=label)["settings"]
             self.assertEqual((result["width"], result["height"]), (3840, 2160))
         self.assertEqual(diagnose(text="2x2 tiles 3840x2160")["settings"]["tile_count"], 2)
+        result = diagnose(text="4K Path Tracer, 128x128 samples, 8GB VRAM")
+        self.assertEqual(result["settings"]["width"], 3840)
+        self.assertFalse(result["before"]["fits_in_vram"])
+        self.assertEqual(diagnose(text="spatial 8x4\nTiles 16x16")["settings"]["tile_count"], 16)
 
     def test_square_tile_aliases(self):
         for suffix in ["TileCountX=2 TileCountY=2", "tiles=2x2", "Tile Count = 2", "tiles 2×2"]:

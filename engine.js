@@ -220,16 +220,22 @@ parse_fields = function flx_parse_fields (text) {
     text = _pymeth_replace.call(((_pymeth_replace.call(_pymeth_replace.call(text, "\u00a0", " "), "\u202f", " "))), "\u3000", " ");
     values = ({});
     warnings = [];
+    pair = "\\b(\\d{1,5})\\s*[x\u00d7]\\s*(\\d{1,5})\\b";
+    group = "(?:\\b(?:grid|samples?|spatial|temporal|spp)\\b|\u91c7\u6837|\u5206\u5757|\u7f51\u683c)";
+    dimensions = remove((group + "\\s*[:=\uff1a]?\\s*") + pair, text);
+    dimensions = remove(((pair + "[ \\t]*") + group) + "(?![ \\t]*(?:count|per\\s*pixel|[:=\uff1a\\d]))", dimensions);
     axes = "\\b(\\d{1,3})\\s*[x\u00d7]\\s*(\\d{1,3})\\b";
     grid_pattern = "\\b(?:tiles?|tile\\s*count)\\s*[=:]?\\s*" + axes;
-    reverse_pattern = axes + "\\s*tiles?\\b(?!\\s*(?:count|[:=\uff1a]|\\d+\\b(?!\\s*[x\u00d7])))";
-    grid = search(grid_pattern, text);
-    reverse = search(reverse_pattern, text);
+    reverse_pattern = axes + "[ \\t]*tiles?\\b(?!\\s*(?:count|[:=\uff1a]|\\d+\\b(?!\\s*[x\u00d7])))";
+    grid = search(grid_pattern, dimensions);
+    reverse = search(reverse_pattern, dimensions);
     if ((_pyfunc_truthy(reverse) && ((((!_pyfunc_truthy(grid))) || ((_pyfunc_op_mult(_pyfunc_int(reverse[1]), _pyfunc_int(reverse[2]))) < (_pyfunc_op_mult(_pyfunc_int(grid[1]), _pyfunc_int(grid[2])))))))) {
         stub7_ = [reverse, reverse_pattern];
         grid = stub7_[0];grid_pattern = stub7_[1];
     }
-    dimensions = (_pyfunc_truthy(grid))? (remove(grid_pattern, text)) : (text);
+    if (_pyfunc_truthy(grid)) {
+        dimensions = remove(grid_pattern, dimensions);
+    }
     size = search("\\b(\\d{3,5})\\s*[x\u00d7]\\s*(\\d{3,5})\\b", dimensions);
     rx = search("(?:ResolutionX|OutputWidth)\\s*[=:]\\s*(\\d{1,5})\\b", text);
     ry = search("(?:ResolutionY|OutputHeight)\\s*[=:]\\s*(\\d{1,5})\\b", text);
@@ -253,10 +259,6 @@ parse_fields = function flx_parse_fields (text) {
             }
         }
         if ((!_pyfunc_truthy(label))) {
-            pair = "\\b(\\d{1,5})\\s*[x\u00d7]\\s*(\\d{1,5})\\b";
-            group = "(?:\\b(?:grid|samples?|spatial|temporal|spp)\\b|\u91c7\u6837|\u5206\u5757|\u7f51\u683c)";
-            dimensions = remove((group + "\\s*[:=\uff1a]?\\s*") + pair, dimensions);
-            dimensions = remove(((pair + "\\s*") + group) + "(?!\\s*(?:count|per\\s*pixel|[:=\uff1a\\d]))", dimensions);
             small = search(pair, dimensions);
             if (_pyfunc_truthy(small)) {
                 stub13_ = [_pyfunc_int(small[1]), _pyfunc_int(small[2])];
