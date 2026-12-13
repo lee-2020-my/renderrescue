@@ -28,7 +28,7 @@ if (typeof module !== 'undefined') module.exports = RenderRescue;
 def hosted_source():
     adapter = (ROOT / "agent.py").read_text(encoding="utf-8")
     imports, handlers = adapter.split("from engine import VERSION, parse_fields, diagnose_values\n")
-    return imports + ENGINE + handlers
+    return "# Generated for Agentverse only. Do not replace the repository's agent.py.\n" + imports + ENGINE + handlers
 
 
 if __name__ == "__main__":

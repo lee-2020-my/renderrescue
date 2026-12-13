@@ -35,7 +35,12 @@ POOL = r"texture\s+(?:streaming\s+)?pool\s+(?:is\s+)?"
 OVER_BUDGET = r"over\s+(?:(?:by\s+)?\d+(?:\.\d+)?\s*[kmgt]?i?b\s+)?budget"
 SYMPTOMS = {
     "oom": r"\bout of (?:video )?(?:memory|vram)\b|\boom\b|显存爆|爆显存|显存(?:不足|不够|耗尽|溢出)|内存不足",
-    "gpu_fault": r"dxgi_error_device_(?:hung|removed|reset)|\btdr\b|gpu\s*(?:crash(?:ed|es|ing)?|timed?\s*out|超时|挂起|崩溃)|d3d\s+device\s+removed|设备移除|设备挂起|显卡超时|驱动超时",
+    "gpu_fault": (r"dxgi_error_device_(?:hung|removed|reset)|\btdr\b|d3d\s+device\s+removed|"
+                  r"\bgpu\s*(?:crash(?:ed|es|ing)?|挂起|崩溃)|"
+                  r"(?:(?:\b(?:gpu|graphics)|显卡)\s*(?:driver|驱动(?:程序)?)?|"
+                  r"(?:\b(?:display|nvidia|geforce|amd|radeon|intel\s+arc)|显示)\s*(?:driver|驱动(?:程序)?))"
+                  r"\s*(?:timed?\s*out\b|超时)|"
+                  r"设备移除|设备挂起"),
     "crash": r"\bcrash(?:ed|es|ing)?\b|(?:渲染(?:时)?|引擎)?(?:崩溃|崩了|闪退)",
     "noise": r"\b(?:noise|noisy|fireflies|grainy)\b|噪点|噪波|噪声",
     "washed_out": r"\b(?:washed[ -]?out|too bright|grey|gray|flat looking)\b|发灰|发白|灰蒙蒙",
@@ -54,8 +59,8 @@ CASES = {
 def normalize(values):
     s = DEFAULTS.copy()
     s.update(values)
-    for name, low, high in [["width", 320, 16384], ["height", 240, 16384],
-                            ["spatial_samples", 1, 256], ["temporal_samples", 1, 256],
+    for name, low, high in [["width", 1, 16384], ["height", 1, 16384],
+                            ["spatial_samples", 1, 99999], ["temporal_samples", 1, 99999],
                             ["tile_count", 1, 64]]:
         s[name] = max(low, min(int(s[name]), high))
     s["vram_available_gb"] = max(1, float(s["vram_available_gb"]))
@@ -67,10 +72,35 @@ def normalize(values):
 
 
 def parse_fields(text):
-    text = text.replace("\u00a0", " ").replace("\u202f", " ")
+    text = text.replace("\u00a0", " ").replace("\u202f", " ").replace("\u3000", " ")
     values = {}
     warnings = []
-    size = search(r"\b(\d{3,5})\s*[x×]\s*(\d{3,5})\b", text)
+    # A sample pair is neither an output size nor a tile grid.
+    pair = r"\b(\d{1,5})\s*[x×]\s*(\d{1,5})\b"
+    spp_label = r"\b(?:samples\s*per\s*pixel|spp)\b"
+    # Keep pairs intact: neither axis can be a count before an SPP label.
+    spp = search(spp_label + r"\s*[:=：]?\s*(\d{1,5})\b(?!\s*(?:gi?b|[x×]\s*\d))", text)
+    if not spp:
+        spp = search(r"\b(\d{1,5})[ \t]+" + spp_label, remove(pair, text))
+    dimensions = remove(spp_label, text) if spp else text
+    # Consume "8x8 samples" before allowing a label to bind across a line break.
+    suffix = r"(?:\b(?:grid|samples?|spp)\b|采样|分块|网格)"
+    next_value = r"[ \t]*(?:count|per\s*pixel|[:=：]|\d+\b(?![ \t]*gi?b))"
+    dimensions = remove(pair + r"[ \t]*" + suffix + "(?!" + next_value + ")", dimensions)
+    prefix = r"(?:\b(?:grid|samples?|spatial|temporal|sample\s*count)\b|采样|分块|网格|" + spp_label + ")"
+    dimensions = remove(prefix + r"\s*[:=：]?\s*" + pair, dimensions)
+    # Extract tile grids separately so neither "tiles 2x2" nor "2x2 tiles"
+    # can replace the shot dimensions. Between two pairs prefer the smaller grid.
+    axes = r"\b(\d{1,3})\s*[x×]\s*(\d{1,3})\b"
+    grid_pattern = r"\b(?:tiles?|tile\s*count)\s*[=:：]?\s*" + axes
+    reverse_pattern = axes + r"[ \t]*tiles?\b(?!\s*(?:count|[:=：]|\d+\b(?!\s*[x×])))"
+    grid = search(grid_pattern, dimensions)
+    reverse = search(reverse_pattern, dimensions)
+    if reverse and (not grid or int(reverse[1]) * int(reverse[2]) < int(grid[1]) * int(grid[2])):
+        grid, grid_pattern = reverse, reverse_pattern
+    if grid:
+        dimensions = remove(grid_pattern, dimensions)
+    size = search(r"\b(\d{3,5})\s*[x×]\s*(\d{3,5})\b", dimensions)
     rx = search(r"(?:ResolutionX|OutputWidth)\s*[=:]\s*(\d{1,5})\b", text)
     ry = search(r"(?:ResolutionY|OutputHeight)\s*[=:]\s*(\d{1,5})\b", text)
     label = ""
@@ -84,6 +114,10 @@ def parse_fields(text):
                 values["width"], values["height"] = RESOLUTIONS[key]
                 label = key.upper()
                 break
+        if not label:
+            small = search(pair, dimensions)
+            if small:
+                values["width"], values["height"] = int(small[1]), int(small[2])
     for field, pattern in [
         ["spatial_samples", r"\bspatial(?:\s*samplecount|\s+samples?)?|空间采样"],
         ["temporal_samples", r"\btemporal(?:\s*samplecount|\s+samples?)?|时间采样"],
@@ -92,11 +126,9 @@ def parse_fields(text):
         match = search("(?:" + pattern + r")\s*[=:：]?\s*(\d{1,5})\b", text)
         if match:
             values[field] = int(match[1])
-    spp = search(r"\b(?:samplesperpixel|spp)\s*[:=]?\s*(\d{1,5})\b", text)
     if spp and "spatial_samples" not in values and "temporal_samples" not in values:
         values["spatial_samples"] = int(spp[1])
         warnings.append("SPP alone is a spatial estimate; confirm MRQ Spatial and Temporal counts.")
-    grid = search(r"\b(?:tiles?|tile\s*count)\s*[=:]?\s*(\d{1,3})\s*[x×]\s*(\d{1,3})\b", text)
     tx = search(r"TileCountX\s*[:=]?\s*(\d{1,3})\b", text)
     ty = search(r"TileCountY\s*[:=]?\s*(\d{1,3})\b", text)
     if grid or tx or ty:
@@ -128,7 +160,9 @@ def parse_fields(text):
     denied = []
     for name in SYMPTOMS:
         pattern = SYMPTOMS[name]
-        negative = (r"(?:\b(?:no|not|without|never)\s+(?:(?:longer|more|any|crashing)\s+)*|没有|没再|没|无|不再|不是|不)"
+        negative = (r"(?:\b(?:no|not|without|never|(?:did|do|does|is|was|has|have|had)n['’]t)\s+"
+                    r"(?:(?:longer|more|any|crashing)\s+)*(?:(?:signs?|evidence)\s+of\s+)?"
+                    r"(?:(?:a|an|the)\s+)?|没有|没再|没|无|不再|不是|不)"
                     + "(?:" + pattern + ")")
         source = remove(SYMPTOMS["gpu_fault"], text) if name == "crash" else text
         if search(pattern, remove(negative, source)):
@@ -259,8 +293,11 @@ def diagnose_values(values, parsed):
         for item in issues:
             if item["severity"] == level:
                 ranked.append(item)
-    if not steps:
-        steps.append(ranked[0]["fix"])
+    investigations = []
+    for finding in ranked:
+        if finding["fix"] not in steps and finding["fix"] not in investigations:
+            investigations.append(finding["fix"])
+    steps = investigations + steps
     if not after["fits_in_vram"]:
         steps.insert(0, "STOP: After settings still over VRAM budget. Do not queue the sequence.")
     copy_lines = []

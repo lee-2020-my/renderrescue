@@ -9,6 +9,10 @@ from engine import CASES, diagnose, run_case
 
 
 class BrowserParity(unittest.TestCase):
+    def test_history_upgrade_and_sample_limits(self):
+        subprocess.run([os.environ.get("NODE", "node"), "tests/history.js"],
+                       cwd=build.ROOT, check=True)
+
     def test_demo_loads_the_shared_engine_before_the_ui(self):
         page = (build.ROOT / "index.html").read_text(encoding="utf-8")
         self.assertLess(page.index('src="engine.js"'), page.index('src="app.js"'))
@@ -18,6 +22,30 @@ class BrowserParity(unittest.TestCase):
 
     def test_full_diagnoses(self):
         texts = [
+            "Spatial Samples\n8x8", "Temporal Samples\r\n16x16", "空间采样\n8×8",
+            "4K Path Tracer (512 spp)", "3840 x 2160 spp 512", "3840x2160 SPP\n512",
+            "8x8 samples\n3840x2160",
+            "4K Path Tracer 128x128 samples\n8GB VRAM", "4K Spatial Samples:\n128x128",
+            "4K SPP:128x128",
+            "Resolution 3840x2160 Spatial Samples: 8", "Tiles 2x2 Spatial Samples: 8",
+            "512 spp 3840x2160 Path Tracer",
+            "tiles：2x2 Resolution 64x64",
+            "512 samples per pixel 24 GB VRAM",
+            "4K Path Tracer, 128x128 samples, 8GB VRAM", "spatial 8x4\nTiles 16x16",
+            "64x64 tiles 2", "2x2 tiles 64x64", "64x64 tiles 2x2",
+            "空间采样 8×8", "8×8 采样", "3840x2160 samples per pixel: 512", "2x2 tiles 3840x2160",
+            "64×64 Lumen spatial 32", "tiles=2x2 64x64", "4K 2x2 tiles", "8x8 samples",
+            "render crashed, NVIDIA driver timed out", "no NVIDIA driver timeout",
+            "渲染崩了，日志显示超时", "显示驱动程序超时",
+            "256x128 Lumen spatial 4 temporal 8",
+            "Render crashed after the audio driver timed out", "渲染崩了，音频驱动超时", "显卡驱动超时",
+            "Render crashed, no signs of a display driver timeout",
+            "no evidence of a GPU timeout, still noisy",
+            "Path Tracer spp=512", "Path Tracer spatial 1024 temporal 512",
+            "render crashed and noisy",
+            "渲染崩了，GPU\u3000超时",
+            "didn’t crash, just noisy", "it didn't crash, just noisy",
+            "render crashed after a GPU driver timeout", "no GPU driver timeout",
             "4K 渲染崩了", "Render crashed", "渲染崩溃，GPU 超时", "Render crashed: TDR",
             "渲染崩了，显存不足", "My render crashed: out of video memory",
             "不崩了，但还有噪点", "No more crashes, still noisy",

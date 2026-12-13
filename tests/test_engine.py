@@ -34,6 +34,7 @@ class TestParsing(unittest.TestCase):
             self.assertIn(signal, signals)
 
     def test_renderer_and_spp_aliases(self):
+        self.assertEqual(diagnose(text="Path Tracer spp=512")["before"]["total_samples"], 512)
         self.assertEqual(parse_text("Path Tracer spp=4")["settings"].renderer, "path_tracer")
         self.assertEqual(parse_text("Path Tracer spp=4")["settings"].spatial_samples, 4)
 
@@ -111,7 +112,24 @@ class AuditParserTests(unittest.TestCase):
             ("渲染崩了，显存不足", ["oom"]),
             ("Render crashed: out of video memory", ["oom"]),
             ("渲染崩溃，GPU 超时", ["gpu_fault"]),
+            ("渲染崩了，GPU\u3000超时", ["gpu_fault"]),
             ("Render crashed: TDR", ["gpu_fault"]),
+            ("render crashed after a GPU driver timeout", ["gpu_fault"]),
+            ("Display driver timed out", ["gpu_fault"]),
+            ("render crashed, NVIDIA driver timed out", ["gpu_fault"]),
+            ("AMD driver timeout", ["gpu_fault"]),
+            ("no NVIDIA driver timeout", []),
+            ("NVIDIA audio driver timed out", []),
+            ("Render crashed after the audio driver timed out", ["crash"]),
+            ("The network driver timed out", []),
+            ("渲染崩了，音频驱动超时", ["crash"]),
+            ("显卡驱动超时", ["gpu_fault"]),
+            ("渲染崩了，日志显示超时", ["crash"]),
+            ("显示驱动程序超时", ["gpu_fault"]),
+            ("no GPU driver timeout", []),
+            ("Render crashed, no signs of a display driver timeout", ["crash"]),
+            ("no evidence of a GPU timeout, still noisy", ["noise"]),
+            ("no signs of a driver timeout but GPU timed out", ["gpu_fault"]),
             ("GPU timeout, no OOM", ["gpu_fault"]),
             ("no GPU crash", []),
             ("没有GPU崩溃", []),
@@ -136,6 +154,10 @@ class AuditParserTests(unittest.TestCase):
     def test_separate_faults_and_negation(self):
         for text, expected in [
             ("Not crashing now but noisy", ["noise"]),
+            ("didn’t crash, just noisy", ["noise"]),
+            ("it didn't crash, just noisy", ["noise"]),
+            ("it did not crash, just noisy", ["noise"]),
+            ("hasn't crashed", []),
             ("not out of video memory", []),
             ("Texture pool within budget", []),
             ("TEXTURE POOL OVER 323 MiB BUDGET", ["texture_pool"]),
@@ -150,7 +172,47 @@ class AuditParserTests(unittest.TestCase):
                 self.assertEqual(parse_text(text)["signals"], expected)
         self.assertIn("TDR", diagnose(text="DXGI_ERROR_DEVICE_HUNG")["issues"][0]["title"])
 
+    def test_small_dimensions_are_not_tile_or_sample_grids(self):
+        for label in ["64×64 Lumen spatial 32", "tiles=2x2 64x64", "64x64, 2x2 tiles",
+                      "64x64 tiles 2", "64x64 spatial 8", "64x64 tiles=2x2", "2x2 tiles 64x64"]:
+            result = diagnose(text=label)["settings"]
+            self.assertEqual((result["width"], result["height"]), (64, 64))
+        for label in ["tiles=2x2", "2x2 tiles", "spatial 4x4", "8x8 samples",
+                      "空间采样 8×8", "时间采样：16x16", "8×8 采样", "分块 2×2",
+                      "Spatial Samples\n8x8", "Temporal Samples\r\n16x16", "空间采样\n8×8"]:
+            self.assertNotIn("resolution", parse_text(label)["found"])
+        for label in ["3840x2160 samples per pixel: 512", "2x2 tiles 3840x2160"]:
+            result = diagnose(text=label)["settings"]
+            self.assertEqual((result["width"], result["height"]), (3840, 2160))
+        self.assertEqual(diagnose(text="2x2 tiles 3840x2160")["settings"]["tile_count"], 2)
+        result = diagnose(text="4K Path Tracer, 128x128 samples, 8GB VRAM")
+        self.assertEqual(result["settings"]["width"], 3840)
+        self.assertFalse(result["before"]["fits_in_vram"])
+        self.assertEqual(diagnose(text="spatial 8x4\nTiles 16x16")["settings"]["tile_count"], 16)
+
+    def test_sample_labels_preserve_adjacent_dimensions(self):
+        for text in ["4K Path Tracer (512 spp)", "3840 x 2160 spp 512", "3840x2160 SPP\n512",
+                     "512 samples per pixel 3840 x 2160", "3840 × 2160 SPP: 512"]:
+            with self.subTest(text=text):
+                settings = diagnose(text=text)["settings"]
+                self.assertEqual((settings["width"], settings["height"], settings["spatial_samples"]),
+                                 (3840, 2160, 512))
+        self.assertEqual(diagnose(text="8x8 samples\n3840x2160")["settings"]["width"], 3840)
+        for label in ["128x128 samples\n8GB VRAM", "128x128 samples 8 GB VRAM",
+                      "Spatial Samples:\n128x128", "SPP:128x128", "Samples Per Pixel = 128x128"]:
+            with self.subTest(label=label):
+                result = diagnose(text="4K Path Tracer " + label)
+                self.assertEqual(result["settings"]["width"], 3840)
+        for text in ["Resolution 3840x2160 Spatial Samples: 8", "3840x2160 Temporal Samples: 2",
+                     "512 spp 3840x2160 Path Tracer"]:
+            result = diagnose(text=text)["settings"]
+            self.assertEqual((result["width"], result["height"]), (3840, 2160))
+        self.assertEqual(diagnose(text="Tiles 2x2 Spatial Samples: 8")["settings"]["tile_count"], 2)
+        self.assertEqual(diagnose(text="512 spp 3840x2160 Path Tracer")["settings"]["spatial_samples"], 512)
+
     def test_square_tile_aliases(self):
+        small = diagnose(text="tiles：2x2 Resolution 64x64")["settings"]
+        self.assertEqual((small["width"], small["height"], small["tile_count"]), (64, 64, 2))
         for suffix in ["TileCountX=2 TileCountY=2", "tiles=2x2", "Tile Count = 2", "tiles 2×2"]:
             result = diagnose(text="3840x2160 " + suffix)
             self.assertEqual(result["settings"]["tile_count"], 2)
@@ -169,6 +231,13 @@ class AuditParserTests(unittest.TestCase):
         self.assertNotIn("Lumen", str(path["issues"] + path["checklist"]))
         self.assertFalse(path["cvar_block"])
         self.assertEqual(path["before"]["total_samples"], 64)
+
+    def test_copy_includes_mixed_symptom_investigations(self):
+        result = diagnose(text="render crashed and noisy")
+        plan = result["copy_text"]
+        self.assertLess(plan.index("Saved/Logs"), plan.index("emissive hotspots"))
+        for finding in result["issues"]:
+            self.assertEqual(plan.count(finding["fix"]), 1)
 
     def test_warning_and_clean_copy(self):
         result = diagnose(text=PRESETS["mrq_4k_oom"]["text"])

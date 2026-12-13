@@ -399,19 +399,19 @@
         <div class="row">
           <div>
             <label for="width">Width</label
-            ><input id="width" type="number" min="320" max="16384" />
+            ><input id="width" type="number" min="1" max="16384" />
           </div>
           <div>
             <label for="height">Height</label
-            ><input id="height" type="number" min="240" max="16384" />
+            ><input id="height" type="number" min="1" max="16384" />
           </div>
           <div>
             <label for="spatial">Spatial samples</label
-            ><input id="spatial" type="number" min="1" max="256" />
+            ><input id="spatial" type="number" min="1" max="99999" />
           </div>
           <div>
             <label for="temporal">Temporal samples</label
-            ><input id="temporal" type="number" min="1" max="256" />
+            ><input id="temporal" type="number" min="1" max="99999" />
           </div>
           <div>
             <label for="tiles"
@@ -499,7 +499,8 @@
         <h2>Local diagnosis history</h2>
         <p class="muted" id="history-note">
           The last five runs stay in this browser. Replay restores settings and
-          symptoms, not private log text.
+          symptoms, not private log text. Earlier settings-only entries appear
+          separately. Clear local history removes both.
         </p>
         <div id="history-empty">
           No runs yet. Your next diagnosis will appear here.

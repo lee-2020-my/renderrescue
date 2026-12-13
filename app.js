@@ -14,6 +14,7 @@ const fields = {
   complexity: "scene_complexity",
 };
 const historyKey = "renderrescue-history-" + VERSION;
+const legacyKey = "renderrescue-history";
 const manual = new Set();
 let replay = null;
 
@@ -201,10 +202,39 @@ function restore(item) {
   diagnose(false);
 }
 
+function legacyRuns() {
+  // The previous standalone page saved short form keys but no symptoms.
+  return readHistory(legacyKey, []).filter((item) => item?.settings).map((item) => {
+    const values = {};
+    for (const [id, key] of Object.entries(fields)) {
+      const value = item.settings[id];
+      if (typeof value === typeof DEFAULTS[key]) values[key] = value;
+    }
+    const settings = run_case("", values, {}).settings;
+    const warnings = [
+      "Earlier versions did not save symptoms. Enter them again before relying on this diagnosis.",
+    ];
+    for (const [key, value] of Object.entries(values)) {
+      if (settings[key] !== value) {
+        warnings.push(`Earlier ${key}: ${value} is unsupported; using ${settings[key]}.`);
+      }
+    }
+    return {
+      at: item.at,
+      summary: "Earlier version · settings only · " + (item.summary || ""),
+      settings,
+      found: {},
+      signals: [],
+      warnings,
+    };
+  });
+}
+
 function drawHistory() {
-  $("history-empty").hidden = runs.length !== 0;
+  const history = runs.concat(legacyRuns());
+  $("history-empty").hidden = history.length !== 0;
   $("history").replaceChildren();
-  runs.forEach((item, i) => {
+  history.forEach((item, i) => {
     const row = element("div", "", "history-item");
     const info = document.createElement("div");
     const s = item.settings;
@@ -226,7 +256,10 @@ function drawHistory() {
 function persist() {
   try {
     if (runs.length) localStorage.setItem(historyKey, JSON.stringify(runs));
-    else localStorage.removeItem(historyKey);
+    else {
+      localStorage.removeItem(historyKey);
+      localStorage.removeItem(legacyKey);
+    }
   } catch {
     $("history-note").textContent =
       "Storage unavailable. History lasts only until reload.";
@@ -234,20 +267,21 @@ function persist() {
   drawHistory();
 }
 
-function readHistory() {
+function readHistory(key, fallback) {
   try {
-    const saved = JSON.parse(localStorage.getItem(historyKey));
+    const saved = JSON.parse(localStorage.getItem(key));
     return Array.isArray(saved) ? saved.slice(0, 5) : [];
   } catch {
-    return runs;
+    return fallback;
   }
 }
 
-let runs = [];
-runs = readHistory();
+let runs = readHistory(historyKey, []);
 window.addEventListener("storage", (event) => {
   if (event.key === historyKey || event.key === null) {
-    runs = readHistory();
+    runs = readHistory(historyKey, runs);
+    drawHistory();
+  } else if (event.key === legacyKey) {
     drawHistory();
   }
 });
