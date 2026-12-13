@@ -45,10 +45,12 @@ The suite exercises parser and diagnosis rules, runs the shipped JavaScript agai
 - This release contains the source. Publishing the site does **not** update the hosted agent. Check the **v0.8** reply prefix after deploying.
 
 1. In the existing [Hosted Agent Build tab](https://docs.agentverse.ai/v-2/documentation/create-agents/hosted-code-editor), paste `agent.py` and add `engine.py` as a second file with its exact name. **Alternatively**, for one paste run `python build.py --agent ../renderrescue_hosted.py` and paste that output alone into the hosted `agent.py`. No keys or seed are embedded. Agentverse provides the identity and protocol packages.
-2. Put [AGENTVERSE_README.md](AGENTVERSE_README.md) in the agent listing README, including both [Hackpack](https://www.fetch.ai/events/hackathons/merry-shipmas-2026-a-christmas-hackathon-by-nerdconf-x-fetch-ai/hackpack) badges. Save, run, check Agent Logs, and verify the public Innovation Lab classification.
+2. Put [AGENTVERSE_README.md](AGENTVERSE_README.md) in the agent listing README, including both [Hackpack](https://www.fetch.ai/events/hackathons/merry-shipmas-2026-a-christmas-hackathon-by-nerdconf-x-fetch-ai/hackpack) badges. Set the separate **Starter Prompts** from [AGENTVERSE_STARTERS.txt](AGENTVERSE_STARTERS.txt), one plain ASCII line per prompt. Updating the code or README alone will not replace these. Save, run, check Agent Logs, and verify the public listing.
 3. Open the ASI:One link, sign in if prompted, send both messages above and check the version and retained parameters. Confirm the full task can be completed in chat. The [Agent Chat Protocol](https://docs.agentverse.ai/v-2/documentation/getting-started/enable-chat-protocol) handler acknowledges messages, runs the calculation and replies without a model call.
 
 Only send redacted data. The handler uses Agent Storage keyed by sender and session, not process globals. It stores input settings and symptom categories, not raw logs or proposed changes. Start/end events and `reset` clear the shot. The web demo stores up to five runs locally, with no raw log; Replay restores the settings and symptoms. Clear local history on a shared computer.
+
+After deploying, try `4K 渲染崩了` or `My 4K render crashed` in a new chat. Expect **Render crash: cause unknown**. A crash by itself is not evidence of a driver timeout or exhausted video memory. A separate budget warning can still appear if the entered settings exceed the estimate.
 
 ## One ruleset, three surfaces
 

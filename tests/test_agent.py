@@ -16,7 +16,7 @@ from uagents_core.contrib.protocols.chat import (
     TextContent,
 )
 
-from build import hosted_source
+from build import ROOT, hosted_source
 from engine import PRESETS, diagnose
 
 with patch("uagents.Agent"):  # Do not publish a manifest during offline tests.
@@ -107,6 +107,13 @@ class AgentTest(unittest.IsolatedAsyncioTestCase):
         await self.send("", event=EndSessionContent())
         self.assertIn("1920x1080", await self.send("noise"))
 
+    def test_profile_starters_are_plain_text_and_actionable(self):
+        starters = (ROOT / "AGENTVERSE_STARTERS.txt").read_text(encoding="ascii").splitlines()
+        self.assertEqual(len(starters), 3)
+        for prompt, symptom in zip(starters, ["oom", "crash", "washed_out"]):
+            with self.subTest(prompt=prompt):
+                self.assertEqual(agent.turn(prompt, None)["signals"], [symptom])
+
     def test_standalone_agent_has_the_same_protocol_and_rules(self):
         code = hosted_source()
         self.assertNotIn("from engine import", code)
@@ -119,6 +126,8 @@ class AgentTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(bundle["protocol"].digest, agent.protocol.digest)
         for preset in PRESETS.values():
             self.assertEqual(bundle["turn"](preset["text"], None), diagnose(text=preset["text"]))
+        for text in ["4K 渲染崩了", "渲染崩溃，GPU 超时", "渲染崩了，显存不足"]:
+            self.assertEqual(bundle["turn"](text, None), diagnose(text=text))
         result = bundle["turn"]("4K spatial 8 temporal 8 12GB card crashing out of VRAM", None)
         follow_up = bundle["turn"]("Not crashing now but noisy", result["settings"])
         self.assertEqual(follow_up["signals"], ["noise"])

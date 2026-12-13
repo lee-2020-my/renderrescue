@@ -9,6 +9,10 @@ from engine import CASES, diagnose, run_case
 
 
 class BrowserParity(unittest.TestCase):
+    def test_demo_loads_the_shared_engine_before_the_ui(self):
+        page = (build.ROOT / "index.html").read_text(encoding="utf-8")
+        self.assertLess(page.index('src="engine.js"'), page.index('src="app.js"'))
+
     def test_current_generated_source(self):
         self.assertEqual(build.browser_source(), (build.ROOT / "engine.js").read_text(encoding="utf-8"))
 

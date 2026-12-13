@@ -2,6 +2,7 @@
 
 ## v0.8 — 2026-12-13
 
+- Restore the shared rules after the standalone page diverged. Distinguish unexplained crashes, GPU timeouts and explicit memory errors in English and Chinese. Include plain ASCII starter prompts for the hosted profile.
 - Generate the offline browser engine from Python. Share presets, severity ordering, one per-side Tile Count and the same budget checks with chat. Block copying when the candidate still exceeds memory.
 - Parse card sizes, positive and negative symptoms, texture budget messages and device faults separately. Replay retains symptoms and manual settings without storing pasted logs.
 - Keep sample counts for noise tests, avoid duplicate Path Tracer overrides and separate color management from exposure and display checks.

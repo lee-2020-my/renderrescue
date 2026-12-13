@@ -39,6 +39,13 @@
       h1 span {
         color: var(--accent);
       }
+      header details {
+        margin: 12px 0;
+      }
+      header summary {
+        color: var(--blue);
+        cursor: pointer;
+      }
       h2 {
         margin: 0 0 10px;
       }
@@ -334,8 +341,8 @@
         ></small>
         <h1>Render<span>Rescue</span></h1>
         <p>
-          Spot memory crashes and image problems before an overnight render.
-          Turn a UE5 log into a ranked checklist and a one-frame test plan.
+          Will your shot fit in graphics memory? Check before you render overnight.
+          Get a ranked diagnosis and a one-frame test plan.
         </p>
         <div class="actions">
           <a
@@ -353,6 +360,16 @@
             >GitHub README</a
           >
         </div>
+        <small>Chat requires sign-in. The web demo runs locally, no login or upload.</small>
+        <details>
+          <summary>Try a two-message diagnosis on ASI:One</summary>
+          <p>Send these in the same chat:</p>
+          <ol>
+            <li>My 4K UE5 render keeps crashing out of VRAM, spatial 8 temporal 8, 12GB card, Lumen</li>
+            <li>Not crashing now but noisy</li>
+          </ol>
+          <p>Look for the same shot settings and a new noise check, without cutting samples.</p>
+        </details>
       </header>
       <noscript
         >This offline demo needs JavaScript to diagnose settings.</noscript
