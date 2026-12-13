@@ -1,23 +1,9 @@
-"""RenderRescue. The portable rules below are also compiled for the static site."""
+"""Pure-Python RenderRescue diagnosis engine shared by the browser port and tests."""
+from __future__ import annotations
+
 import re
+from dataclasses import asdict, dataclass, field
 
-
-def search(pattern, text):
-    match = re.search(pattern, text, re.I | re.ASCII)
-    return [match.group(0), *match.groups()] if match else None
-
-
-def remove(pattern, text):
-    return re.sub(pattern, " ", text, flags=re.I | re.ASCII)
-
-
-# BEGIN portable rules
-VERSION = "v0.8"
-DEFAULTS = {
-    "width": 1920, "height": 1080, "spatial_samples": 1, "temporal_samples": 1,
-    "tile_count": 1, "renderer": "lumen", "scene_complexity": "medium",
-    "vram_available_gb": 12, "gpu_tier": "balanced", "symptoms": [],
-}
 ESTIMATE_CONFIG = {
     "scene_vram_gb": {"low": 2.5, "medium": 4.5, "high": 7.0},
     "render_target_gb_per_mp": 0.35,
@@ -27,323 +13,189 @@ ESTIMATE_CONFIG = {
     "gpu_tier_factor": {"entry": 1.35, "balanced": 1.0, "high_end": 0.72},
     "tile_time_overhead": 0.03,
 }
-RESOLUTIONS = {
-    "8k": [7680, 4320], "4k": [3840, 2160], "uhd": [3840, 2160],
-    "1440p": [2560, 1440], "2k": [2560, 1440], "1080p": [1920, 1080], "720p": [1280, 720],
-}
-POOL = r"texture\s+(?:streaming\s+)?pool\s+(?:is\s+)?"
-OVER_BUDGET = r"over\s+(?:(?:by\s+)?\d+(?:\.\d+)?\s*[kmgt]?i?b\s+)?budget"
-SYMPTOMS = {
-    "oom": r"\bout of (?:video )?(?:memory|vram)\b|\boom\b|显存爆|爆显存|显存不足|内存不足",
-    "gpu_fault": r"dxgi_error_device_(?:hung|removed|reset)|gpu\s+crash(?:ed)?|d3d\s+device\s+removed|设备移除|设备挂起",
-    "noise": r"\b(?:noise|noisy|fireflies|grainy)\b|噪点|噪波|噪声",
-    "washed_out": r"\b(?:washed[ -]?out|too bright|grey|gray|flat looking)\b|发灰|发白|灰蒙蒙",
-    "slow": r"\b(?:slow|takes forever|hours per frame)\b|太慢|渲染慢",
-    "flicker": r"\b(?:flicker(?:ing)?|shimmer(?:ing)?)\b|闪烁|抖动|闪屏",
-    "texture_pool": POOL + OVER_BUDGET + "|纹理池超预算",
-}
-CASES = {
-    "mrq_4k_oom": ["MRQ 4K OOM", "Runs out of graphics memory", "4K Lumen spatial 8 temporal 8, 8GB card, out of video memory"],
-    "lumen_interior_noise": ["Lumen noise", "Fireflies and flickering light", "1440p Lumen spatial 4 temporal 8, 16GB card, noise and flicker"],
-    "path_tracer_slow": ["Path Tracer marathon", "A frame takes forever", "4K Path Tracer spatial 16 temporal 4, 24GB card, very slow"],
-    "washed_out": ["Washed-out output", "Grey or flat EXR in comp", "1080p Lumen spatial 4 temporal 4, 16GB card, washed out EXR"],
-}
-
-
-def normalize(values):
-    s = DEFAULTS.copy()
-    s.update(values)
-    for name, low, high in [["width", 320, 16384], ["height", 240, 16384],
-                            ["spatial_samples", 1, 256], ["temporal_samples", 1, 256],
-                            ["tile_count", 1, 64]]:
-        s[name] = max(low, min(int(s[name]), high))
-    s["vram_available_gb"] = max(1, float(s["vram_available_gb"]))
-    for key, choices in [["renderer", "renderer_vram_multiplier"], ["gpu_tier", "gpu_tier_factor"],
-                         ["scene_complexity", "scene_vram_gb"]]:
-        if s[key] not in ESTIMATE_CONFIG[choices]:
-            s[key] = DEFAULTS[key]
-    return s
-
-
-def parse_fields(text):
-    text = text.replace("\u00a0", " ").replace("\u202f", " ")
-    values = {}
-    warnings = []
-    size = search(r"\b(\d{3,5})\s*[x×]\s*(\d{3,5})\b", text)
-    rx = search(r"(?:ResolutionX|OutputWidth)\s*[=:]\s*(\d{1,5})\b", text)
-    ry = search(r"(?:ResolutionY|OutputHeight)\s*[=:]\s*(\d{1,5})\b", text)
-    label = ""
-    if rx and ry:
-        values["width"], values["height"] = int(rx[1]), int(ry[1])
-    elif size:
-        values["width"], values["height"] = int(size[1]), int(size[2])
-    else:
-        for key in RESOLUTIONS:
-            if search(r"\b" + key + r"\b", text):
-                values["width"], values["height"] = RESOLUTIONS[key]
-                label = key.upper()
-                break
-    for field, pattern in [
-        ["spatial_samples", r"\bspatial(?:\s*samplecount|\s+samples?)?|空间采样"],
-        ["temporal_samples", r"\btemporal(?:\s*samplecount|\s+samples?)?|时间采样"],
-        ["tile_count", r"\b(?:tiles?|tile\s*count)"],
-    ]:
-        match = search("(?:" + pattern + r")\s*[=:：]?\s*(\d{1,5})\b", text)
-        if match:
-            values[field] = int(match[1])
-    spp = search(r"\b(?:samplesperpixel|spp)\s*[:=]?\s*(\d{1,5})\b", text)
-    if spp and "spatial_samples" not in values and "temporal_samples" not in values:
-        values["spatial_samples"] = int(spp[1])
-        warnings.append("SPP alone is a spatial estimate; confirm MRQ Spatial and Temporal counts.")
-    grid = search(r"\b(?:tiles?|tile\s*count)\s*[=:]?\s*(\d{1,3})\s*[x×]\s*(\d{1,3})\b", text)
-    tx = search(r"TileCountX\s*[:=]?\s*(\d{1,3})\b", text)
-    ty = search(r"TileCountY\s*[:=]?\s*(\d{1,3})\b", text)
-    if grid or tx or ty:
-        x = int(grid[1]) if grid else (int(tx[1]) if tx else 0)
-        y = int(grid[2]) if grid else (int(ty[1]) if ty else 0)
-        if x == y and x > 0:
-            values["tile_count"] = x
-        else:
-            if "tile_count" in values:
-                values.pop("tile_count")
-            warnings.append("MRQ needs a square grid. Confirm Tile Count per side; ignored unmatched axes.")
-    if search(r"path[ _-]*trac(?:er|ing)|路径追踪", text):
-        values["renderer"] = "path_tracer"
-    elif search(r"\blumen\b|勒门", text):
-        values["renderer"] = "lumen"
-    elif search(r"\bdeferred\b", text):
-        values["renderer"] = "deferred"
-    memory = search(r"(\d{1,4}(?:\.\d+)?)\s*gi?b\s*(?:vram|card|gpu|显存)", text)
-    if not memory:
-        memory = search(r"(?:\bvram|显存)\s*[:=：]?\s*(\d{1,4}(?:\.\d+)?)\s*(?:gi?b)?\b", text)
-    if memory:
-        values["vram_available_gb"] = float(memory[1])
-    for key, pattern in [["scene_complexity", r"(?:scene(?: complexity)?|complexity)\s*[:=]?\s*(low|medium|high)\b"],
-                         ["gpu_tier", r"gpu tier\s*[:=]?\s*(entry|balanced|high_end)\b"]]:
-        match = search(pattern, text)
-        if match:
-            values[key] = match[1].lower()
-    signals = []
-    denied = []
-    for name in SYMPTOMS:
-        pattern = SYMPTOMS[name]
-        negative = (r"(?:\b(?:no|not|without|never)\s+(?:(?:longer|more|any|crashing)\s+)*|没有|无|不再|不)"
-                    + "(?:" + pattern + ")")
-        if search(pattern, remove(negative, text)):
-            signals.append(name)
-        elif search(negative, text):
-            denied.append(name)
-    if search(r"\b(?:not|no longer|no)\s+crash(?:ing|es)?\b", text):
-        denied.extend(["oom", "gpu_fault"])
-    if search(POOL + r"(?:within\s+budget|(?:not|no longer)\s+" + OVER_BUDGET + ")", text):
-        denied.append("texture_pool")
-    found = values.copy()
-    if "width" in values:
-        resolution = str(found.pop("width")) + "x" + str(found.pop("height"))
-        found["resolution"] = label + " (" + resolution + ")" if label else resolution
-    return {"values": values, "found": found, "signals": signals, "denied": denied, "warnings": warnings}
-
-
-def rounded(value, scale):
-    return int(value * scale + 0.5) / scale
-
-
-def estimate_values(s, cfg):
-    mp = s["width"] * s["height"] / 1000000
-    tiles = s["tile_count"] ** 2
-    samples = s["spatial_samples"] * s["temporal_samples"]
-    scene = cfg["scene_vram_gb"][s["scene_complexity"]]
-    # Only tile-local targets shrink. Reserve full-frame accumulation conservatively.
-    target = cfg["render_target_gb_per_mp"] * mp / tiles
-    accum = 0.06 * mp * (s["spatial_samples"] ** 0.5)
-    vram = (scene + target + accum) * cfg["renderer_vram_multiplier"][s["renderer"]]
-    seconds = (mp * samples * cfg["sec_per_mp_per_sample"][s["renderer"]]
-               * cfg["complexity_time_factor"][s["scene_complexity"]]
-               * (1 + cfg["tile_time_overhead"] * (tiles - 1))
-               * cfg["gpu_tier_factor"][s["gpu_tier"]])
-    return {"vram_gb": rounded(vram, 10), "sec_per_frame": rounded(seconds, 10),
-            "megapixels": rounded(mp, 100), "total_samples": samples,
-            "gpu_tier": s["gpu_tier"], "fits_in_vram": vram <= s["vram_available_gb"]}
-
-
-def issue(severity, title, evidence, fix):
-    return {"severity": severity, "title": title, "evidence": evidence, "fix": fix}
-
-
-def diagnose_values(values, parsed):
-    s = normalize(values)
-    signals = s["symptoms"]
-    before = estimate_values(s, ESTIMATE_CONFIG)
-    candidate = s.copy()
-    issues = []
-    steps = []
-    cvars = []
-    noisy = "noise" in signals or "flicker" in signals
-    over = not before["fits_in_vram"]
-    if over:
-        issues.append(issue("critical", "Peak VRAM over budget (OOM risk)",
-                            "Estimated memory exceeds the available budget.",
-                            "Check scene residency and render one frame before queuing a shot."))
-        if "oom" in signals or not signals or signals == ["slow"]:
-            candidate["tile_count"] = max(2, s["tile_count"])
-    elif "oom" in signals:
-        issues.append(issue("medium", "Estimate fits VRAM, but a crash was reported",
-                            "Texture and scene memory can exceed this estimate.",
-                            "Measure peak usage with stat RHI and check texture streaming before retrying."))
-    if "gpu_fault" in signals:
-        issues.append(issue("high", "GPU device fault: check for TDR timeout",
-                            "Device removal or a hang alone does not prove OOM.",
-                            "Inspect the surrounding GPU crash log for timeout, driver or allocation errors."))
-    if "texture_pool" in signals:
-        issues.append(issue("high", "Texture pool over budget", "Streaming pressure was reported.",
-                            "Check stat streaming and reduce texture pressure before allocating more VRAM."))
-    if "slow" in signals:
-        if before["total_samples"] >= 32 and not noisy and "washed_out" not in signals and not over:
-            candidate["spatial_samples"] = max(1, int(s["spatial_samples"] / 2))
-            if s["spatial_samples"] == 1:
-                candidate["temporal_samples"] = int(s["temporal_samples"] / 2)
-            issues.append(issue("medium", "High sample cost", "Spatial × Temporal drives frame time.",
-                                "Try fewer samples for previews only; compare noise and motion at delivery size."))
-        else:
-            issues.append(issue("medium", "Slow frame reported", "Samples alone do not explain every slow frame.",
-                                "Profile lighting, translucency and streaming on one frame."))
-    if s["renderer"] == "path_tracer":
-        steps.append("Path Tracer: MRQ > Anti-Aliasing > Spatial × Temporal determines total samples; "
-                     "do not stack another SPP override. Check denoising on a short sequence.")
-    if noisy:
-        if s["renderer"] == "lumen":
-            fix = "Check emissive hotspots and warm-up. A/B a short sequence for noise, ghosting and seams; keep sample counts."
-            cvars.append("r.Lumen.ScreenProbeGather.Temporal.MaxFramesAccumulated 16")
-        elif s["renderer"] == "path_tracer":
-            fix = "Compare a short Path Tracer sequence for fireflies, motion and denoising artifacts before changing samples."
-        else:
-            fix = "Compare temporal history, motion vectors and exposure over a short sequence."
-        issues.append(issue("medium", "Visible noise / flicker", "Image instability was reported.", fix))
-        steps.append(fix)
-    if "washed_out" in signals:
-        color = ("MRQ > Color Output: verify OCIO and Disable Tone Curve against the delivery spec. "
-                 "Check camera / post-process exposure, then the EXR display transform in AE, Nuke or DaVinci; avoid applying it twice.")
-        issues.append(issue("medium", "Washed-out output: check the color pipeline",
-                            "Grey or flat output was reported.", color))
-        steps.append(color)
-    n = candidate["tile_count"]
-    if n > 1:
-        steps.append("MRQ > High Resolution > Tile Count = " + str(n) + " per side (" + str(n)
-                     + "x" + str(n) + " = " + str(n*n) + " tiles). TAA is unsupported; check screen-space effects and seams.")
-    if candidate["spatial_samples"] != s["spatial_samples"] or candidate["temporal_samples"] != s["temporal_samples"]:
-        steps.append("Preview only: MRQ > Anti-Aliasing > Spatial Sample Count = " + str(candidate["spatial_samples"])
-                     + ", Temporal Sample Count = " + str(candidate["temporal_samples"]) + ".")
-    after = estimate_values(candidate, ESTIMATE_CONFIG)
-    if not after["fits_in_vram"]:
-        issues.insert(0, issue("critical", "After settings still over VRAM budget",
-                               "The candidate is not safe for a full sequence.",
-                               "Reduce scene residency or output resolution and recheck one frame."))
-        cvars = []
-    for warning in parsed["warnings"]:
-        issues.append(issue("medium", "Confirm input", "An input needs clarification.", warning))
-    if not issues:
-        issues.append(issue("low", "No dominant failure signal", "No matching fault was detected.",
-                            "Validate a short test render before committing to a sequence."))
-    ranked = []
-    for level in ["critical", "high", "medium", "low"]:
-        for item in issues:
-            if item["severity"] == level:
-                ranked.append(item)
-    if not steps:
-        steps.append(ranked[0]["fix"])
-    if not after["fits_in_vram"]:
-        steps.insert(0, "STOP: After settings still over VRAM budget. Do not queue the sequence.")
-    copy_lines = []
-    for step in steps:
-        copy_lines.append("; " + step)
-    if cvars:
-        copy_lines.append("; Optional CVar for an A/B test only (check your UE version):")
-        copy_lines.extend(cvars)
-    missing = []
-    for key in ["resolution", "renderer", "spatial_samples", "temporal_samples", "tile_count",
-                "vram_available_gb", "scene_complexity", "gpu_tier"]:
-        if key not in parsed["found"]:
-            missing.append(key)
-    return {
-        "settings": s, "parsed_from_text": parsed["found"], "defaulted_fields": missing,
-        "signals": signals, "before": before, "after": after, "after_settings": candidate,
-        "issues": ranked, "cvar_block": "\n".join(cvars), "checklist": steps,
-        "copy_text": "\n".join(copy_lines),
-        "savings": {"vram_pct": savings(before["vram_gb"], after["vram_gb"]),
-                    "time_pct": savings(before["sec_per_frame"], after["sec_per_frame"])},
-        "shot_conversion": {"seconds": 10, "fps": 24, "frames": 240,
-                            "before_hours": rounded(before["sec_per_frame"] * 240 / 3600, 10),
-                            "after_hours": rounded(after["sec_per_frame"] * 240 / 3600, 10)},
-        "disclaimer": "Planning estimates only. Test a frame before queuing a shot.",
-    }
-
-
-def savings(before, after):
-    return int((1 - after / before) * 100) if before else 0
-
-
-def run_case(text, base, overrides):
-    parsed = parse_fields(text)
-    s = base.copy()
-    s.update(parsed["values"])
-    s.update(overrides)
-    if text or "symptoms" not in s:
-        s["symptoms"] = parsed["signals"]
-    return diagnose_values(s, parsed)
-# END portable rules
-
-
-from dataclasses import asdict, dataclass, field
+RENDERERS = ("deferred", "lumen", "path_tracer")
+COMPLEXITIES = ("low", "medium", "high")
+GPU_TIERS = ("entry", "balanced", "high_end")
 
 
 @dataclass
 class RenderSettings:
-    width: int = DEFAULTS["width"]
-    height: int = DEFAULTS["height"]
-    spatial_samples: int = DEFAULTS["spatial_samples"]
-    temporal_samples: int = DEFAULTS["temporal_samples"]
-    tile_count: int = DEFAULTS["tile_count"]
-    renderer: str = DEFAULTS["renderer"]
-    scene_complexity: str = DEFAULTS["scene_complexity"]
-    vram_available_gb: float = DEFAULTS["vram_available_gb"]
-    gpu_tier: str = DEFAULTS["gpu_tier"]
+    width: int = 1920
+    height: int = 1080
+    spatial_samples: int = 1
+    temporal_samples: int = 1
+    tile_count: int = 1
+    renderer: str = "lumen"
+    scene_complexity: str = "medium"
+    vram_available_gb: float = 12.0
+    gpu_tier: str = "balanced"
     symptoms: list = field(default_factory=list)
 
-    def normalized(self):
-        return RenderSettings(**normalize(asdict(self)))
+    def normalized(self) -> "RenderSettings":
+        s = RenderSettings(**asdict(self))
+        s.width = max(320, min(int(s.width), 16384))
+        s.height = max(240, min(int(s.height), 16384))
+        s.spatial_samples = max(1, min(int(s.spatial_samples), 256))
+        s.temporal_samples = max(1, min(int(s.temporal_samples), 256))
+        s.tile_count = max(1, min(int(s.tile_count), 64))
+        s.renderer = s.renderer if s.renderer in RENDERERS else "lumen"
+        s.scene_complexity = s.scene_complexity if s.scene_complexity in COMPLEXITIES else "medium"
+        s.gpu_tier = s.gpu_tier if s.gpu_tier in GPU_TIERS else "balanced"
+        s.vram_available_gb = max(2.0, float(s.vram_available_gb))
+        return s
 
     @property
     def megapixels(self):
-        return self.width * self.height / 1_000_000
+        return self.width * self.height / 1_000_000.0
 
     @property
     def total_samples(self):
         return self.spatial_samples * self.temporal_samples
 
 
-def estimate(settings: RenderSettings, config=None):
-    return estimate_values(normalize(asdict(settings)), config or ESTIMATE_CONFIG)
+def estimate(settings: RenderSettings, config: dict | None = None) -> dict:
+    cfg = config or ESTIMATE_CONFIG
+    s = settings.normalized()
+    mp = s.megapixels
+    scene = cfg["scene_vram_gb"][s.scene_complexity]
+    target = cfg["render_target_gb_per_mp"] * mp / (s.tile_count ** 2)
+    accum = 0.06 * mp * (s.spatial_samples ** 0.5)
+    vram = (scene + target + accum) * cfg["renderer_vram_multiplier"][s.renderer]
+    seconds = (mp * s.total_samples * cfg["sec_per_mp_per_sample"][s.renderer]
+               * cfg["complexity_time_factor"][s.scene_complexity]
+               * (1 + cfg["tile_time_overhead"] * (s.tile_count ** 2 - 1))
+               * cfg["gpu_tier_factor"][s.gpu_tier])
+    return {"vram_gb": round(vram, 1), "sec_per_frame": round(seconds, 1),
+            "megapixels": round(mp, 2), "total_samples": s.total_samples,
+            "gpu_tier": s.gpu_tier, "fits_in_vram": vram <= s.vram_available_gb}
 
 
-def parse_text(text: str):
-    result = parse_fields(text or "")
-    result["settings"] = RenderSettings(**normalize(result["values"]))
-    result["settings"].symptoms = result["signals"]
-    return result
-
-
-def diagnose(settings: RenderSettings | None = None, text: str = ""):
-    return run_case(text, asdict(settings) if settings else {}, {})
-
-
-PRESETS = {
-    key: {"label": label, "text": text, "settings": parse_text(text)["settings"]}
-    for key, (label, description, text) in CASES.items()
+_RESOLUTION_KEYWORDS = {
+    "8k": (7680, 4320), "4k": (3840, 2160), "uhd": (3840, 2160),
+    "1440p": (2560, 1440), "2k": (2560, 1440), "1080p": (1920, 1080), "720p": (1280, 720),
+}
+_SYMPTOM_PATTERNS = {
+    "oom": r"out of (?:video )?memory|crashing out of vram|out of vram|\boom\b|dxgi_error_device_removed|dxgi_error_device_hung|gpu\s+crashed?|gpu\s+crash|d3d\s+device\s+removed|显存爆|爆显存|内存不足|设备移除|设备挂起",
+    "noise": r"\bnoise\b|noisy|fireflies|grainy|噪点|噪波|噪声",
+    "washed_out": r"washed[ -]?out|too bright|grey|gray|flat looking|发灰|发白|灰蒙蒙",
+    "slow": r"too slow|very slow|takes forever|hours per frame|太慢|渲染慢",
+    "flicker": r"flicker|shimmer|闪烁|抖动|闪屏",
+    "texture_pool": r"texture\s+pool.*(?:over|budget)|纹理池.*(?:超|预算)|纹理池超预算",
 }
 
 
-if __name__ == "__main__":
-    import json
-    import sys
+def _first_int(patterns, text):
+    for pattern in patterns:
+        match = re.search(pattern, text, re.I)
+        if match:
+            return int(match.group(1))
+    return None
 
+
+def parse_text(text: str) -> dict:
+    text = text or ""
+    s = RenderSettings()
+    found = {}
+    match = re.search(r"\b(\d{3,5})\s*[x×]\s*(\d{3,5})\b", text)
+    if match and 320 <= int(match.group(1)) <= 16384:
+        s.width, s.height = int(match.group(1)), int(match.group(2)); found["resolution"] = f"{s.width}x{s.height}"
+    else:
+        rx = _first_int([r"ResolutionX\s*[=:]\s*(\d+)", r"OutputWidth\s*[=:]\s*(\d+)"], text)
+        ry = _first_int([r"ResolutionY\s*[=:]\s*(\d+)", r"OutputHeight\s*[=:]\s*(\d+)"], text)
+        if rx and ry:
+            s.width, s.height = rx, ry; found["resolution"] = f"{rx}x{ry}"
+        else:
+            for key, size in _RESOLUTION_KEYWORDS.items():
+                if re.search(rf"(?<![\w]){re.escape(key)}(?![\w])", text, re.I):
+                    s.width, s.height = size; found["resolution"] = f"{key.upper()} ({size[0]}x{size[1]})"; break
+    spatial = _first_int([r"SpatialSampleCount\s*[=:]\s*(\d+)", r"spatial\s*samples?\s*[=:]\s*(\d+)", r"空间采样\s*[=:：]?\s*(\d+)"], text)
+    temporal = _first_int([r"TemporalSampleCount\s*[=:]\s*(\d+)", r"temporal\s*samples?\s*[=:]\s*(\d+)", r"时间采样\s*[=:：]?\s*(\d+)"], text)
+    spp = _first_int([r"SamplesPerPixel\s*[=:]\s*(\d+)", r"\bspp\s*[=:]\s*(\d+)"], text)
+    if spatial: s.spatial_samples = spatial; found["spatial_samples"] = spatial
+    if temporal: s.temporal_samples = temporal; found["temporal_samples"] = temporal
+    if spp and not spatial: s.spatial_samples = spp; found["spatial_samples"] = spp
+    tx = _first_int([r"TileCountX\s*[=:]\s*(\d+)"], text)
+    ty = _first_int([r"TileCountY\s*[=:]\s*(\d+)"], text)
+    tile_xy = re.search(r"tiles?\s*[=:]\s*(\d+)\s*[x×]\s*(\d+)", text, re.I)
+    tile_n = _first_int([r"TileCount\s*[=:]\s*(\d+)", r"tiles?\s*[=:]\s*(\d+)\b"], text)
+    if tile_xy and tile_xy.group(1) == tile_xy.group(2): s.tile_count = int(tile_xy.group(1)); found["tile_count"] = s.tile_count
+    elif tx and ty and tx == ty: s.tile_count = tx; found["tile_count"] = s.tile_count
+    elif tile_n: s.tile_count = tile_n; found["tile_count"] = tile_n
+    sp = _first_int([r"spatial(?:\s+samples?)?\s*[=:]?\s*(\d+)"], text)
+    if sp and "spatial_samples" not in found: s.spatial_samples = sp; found["spatial_samples"] = sp
+    tp = _first_int([r"temporal(?:\s+samples?)?\s*[=:]?\s*(\d+)"], text)
+    if tp and "temporal_samples" not in found: s.temporal_samples = tp; found["temporal_samples"] = tp
+    low = text.lower()
+    if re.search(r"path\s*tracer|pathtracing|path tracing|路径追踪", text, re.I): s.renderer = "path_tracer"; found["renderer"] = s.renderer
+    elif "lumen" in low or "勒门" in text: s.renderer = "lumen"; found["renderer"] = s.renderer
+    vram = re.search(r"(\d+(?:\.\d+)?)\s*(?:gb|gib)\s*(?:vram|显存|card|gpu)|(?:vram|显存)\s*[=:]?\s*(\d+(?:\.\d+)?)\s*(?:gb|gib)?", text, re.I)
+    if vram:
+        value = vram.group(1) or vram.group(2); s.vram_available_gb = float(value); found["vram_available_gb"] = s.vram_available_gb
+    cleaned = re.sub(r"\b(?:no|not|without|never)\s+(?:more\s+)?(?:noise|noisy|oom|crash(?:ing|es)?|flicker)\b", "", text, flags=re.I)
+    cleaned = re.sub(r"(?:没有|无|不)(?:噪点|噪声|爆显存|闪烁)", "", cleaned)
+    signals = [name for name, pattern in _SYMPTOM_PATTERNS.items() if re.search(pattern, cleaned, re.I)]
+    s.symptoms = signals
+    return {"settings": s.normalized(), "found": found, "signals": signals}
+
+
+def _issue(severity, title, evidence, fix, impact):
+    return {"severity": severity, "title": title, "evidence": evidence, "fix": fix, "impact": impact}
+
+
+def diagnose(settings: RenderSettings | None = None, text: str = "") -> dict:
+    parsed = parse_text(text) if text else {"settings": RenderSettings(), "found": {}, "signals": []}
+    s = settings.normalized() if settings else parsed["settings"]
+    if text and settings:
+        s.symptoms = list(dict.fromkeys([*s.symptoms, *parsed["signals"]]))
+    before = estimate(s); after_s = RenderSettings(**asdict(s)); issues = []; cvars = []; checklist = []
+    if not before["fits_in_vram"]:
+        issues.append(_issue("critical", "Peak VRAM over budget (OOM risk)", f"Estimated peak {before['vram_gb']} GB vs {s.vram_available_gb:g} GB available.", "Raise MRQ High Resolution tile count, cut spatial samples, and test at delivery resolution.", "Biggest lever on peak memory."))
+        after_s.tile_count = max(s.tile_count, 2)
+        checklist.append("MRQ > High Resolution: Tile Count 2 means a 2x2 grid (4 tiles).")
+    elif "oom" in s.symptoms:
+        margin = round(s.vram_available_gb - before["vram_gb"], 1)
+        issues.append(_issue("medium", "Estimate fits VRAM, but a crash was reported", f"Estimated peak {before['vram_gb']} GB fits in {s.vram_available_gb:g} GB with ~{margin} GB headroom, yet the input reports an out-of-memory crash. The gap usually comes from scene/texture memory this estimate does not model.", "Check texture pool and Nanite/streaming memory on one frame; keep a safety margin instead of trusting the estimate alone.", "Explains why the verdict flips when VRAM is raised."))
+        checklist.append("Compare the estimate against the real peak in the UE log (stat RHI / texture pool) before changing samples.")
+    if s.total_samples >= 32:
+        issues.append(_issue("high", "Sample count is doing most of the damage", f"{s.spatial_samples} spatial x {s.temporal_samples} temporal = {s.total_samples} total samples.", "Halve temporal samples first, then compare one test frame.", "Near-linear frame-time saving."))
+        after_s.temporal_samples = max(1, s.temporal_samples // 2)
+        if s.spatial_samples >= 8: after_s.spatial_samples = max(1, after_s.spatial_samples // 2)
+        checklist.append("MRQ > Anti-Aliasing: reduce Temporal/Spatial Sample Count after a test frame.")
+    if s.renderer == "path_tracer" and s.megapixels >= 8:
+        issues.append(_issue("high", "Path Tracer at 4K+ is expensive", f"Path Tracer at {s.width}x{s.height} with {s.total_samples} samples.", "Use 1440p or Lumen for look-dev; reserve 4K Path Tracer for finals.", "Often several times faster for previews."))
+        checklist.append("Compare one Path Tracer 1440p frame with one Lumen delivery-size frame.")
+    if "noise" in s.symptoms:
+        issues.append(_issue("medium", "Visible noise / fireflies", "Noise or fireflies were reported in the input.", "For Lumen, tune history/denoising and lighting before blindly doubling samples.", "Cleaner images with less wasted render time."))
+        after_s.temporal_samples = max(after_s.temporal_samples, 4)
+        if s.renderer == "lumen": cvars.append("r.Lumen.ScreenProbeGather.Temporal.MaxFramesAccumulated 16")
+        checklist.append("Tune Lumen history and denoising; validate bright emissives separately.")
+    if "washed_out" in s.symptoms:
+        issues.append(_issue("medium", "Washed-out / grey output is a color pipeline issue", "The log describes washed-out, grey, or flat output.", "Check OCIO/output color space, tonemapper settings, and fixed exposure; inspect an EXR before changing lights.", "Corrects the look without a sample-time change."))
+        checklist.append("MRQ > Color Output: verify OCIO, tonemapper, and exposure against delivery spec.")
+        # Deliberately no Tonemapper.Sharpen recommendation: sharpening is not color management.
+    if "texture_pool" in s.symptoms:
+        issues.append(_issue("high", "Texture pool is over budget", "The input reports a texture pool budget overrun.", "Increase pool budget only if VRAM permits; otherwise reduce texture resolution/streaming pressure and use High Resolution tiles.", "Avoids cascading GPU resource failures."))
+    if "flicker" in s.symptoms:
+        issues.append(_issue("medium", "Temporal flicker / shimmer detected", "Flicker was reported in the input.", "Check temporal history, exposure lock, motion vectors, and denoising across a short frame range.", "More stable animation."))
+    if "slow" in s.symptoms and s.total_samples < 32:
+        issues.append(_issue("medium", "Slow renders at modest sample counts", f"Only {s.total_samples} total samples were parsed.", "Profile Nanite overdraw, translucency, shadow lights, and texture streaming on one frame.", "Finds scene cost instead of cutting quality blindly."))
+    if s.renderer == "path_tracer": cvars.append(f"r.PathTracing.SamplesPerPixel {max(1, min(s.spatial_samples, 4))}\nr.PathTracing.MaxBounces 8")
+    if not issues: issues.append(_issue("low", "No red flags in these settings", f"{s.width}x{s.height}, {s.total_samples} total samples, {s.renderer}.", "Validate a short test render before committing to a sequence.", "Baseline is healthy."))
+    issues.sort(key=lambda issue: {"critical": 0, "high": 1, "medium": 2, "low": 3}[issue["severity"]])
+    after = estimate(after_s)
+    def pct(a, b): return round((1 - b / a) * 100) if a else 0
+    cvar_block = "\n".join(["; RenderRescue suggestions — estimates; verify each CVar in your UE version"] + cvars) if cvars else "; No console-variable changes suggested; estimates only."
+    frames = 10 * 24
+    return {"settings": asdict(s), "parsed_from_text": parsed["found"], "defaulted_fields": [k for k in ("resolution", "spatial_samples", "temporal_samples", "tile_count", "renderer", "vram_available_gb") if k not in parsed["found"]], "signals": s.symptoms, "before": before, "after": after, "after_settings": asdict(after_s), "savings": {"vram_pct": pct(before["vram_gb"], after["vram_gb"]), "time_pct": pct(before["sec_per_frame"], after["sec_per_frame"])}, "issues": issues, "cvar_block": cvar_block, "checklist": checklist, "shot_conversion": {"seconds": 10, "fps": 24, "frames": frames, "before_hours": round(before["sec_per_frame"] * frames / 3600, 1), "after_hours": round(after["sec_per_frame"] * frames / 3600, 1)}, "disclaimer": "Estimates from a tunable heuristic model for relative before/after comparison only — not a promise of exact frame times or memory."}
+
+
+PRESETS = {
+    "mrq_4k_oom": {"label": "4K MRQ blows VRAM", "settings": RenderSettings(3840, 2160, 8, 8, 1, "lumen", "high", 12, "balanced", ["oom", "slow"])},
+    "lumen_interior_noise": {"label": "Lumen interior noise", "settings": RenderSettings(2560, 1440, 2, 2, 1, "lumen", "medium", 16, "balanced", ["noise"])},
+    "washed_out": {"label": "Output looks washed out / grey", "settings": RenderSettings(1920, 1080, 4, 4, 1, "lumen", "medium", 16, "balanced", ["washed_out"])},
+    "path_tracer_slow": {"label": "Path Tracer render takes forever", "settings": RenderSettings(3840, 2160, 16, 4, 1, "path_tracer", "high", 24, "balanced", ["slow"])},
+}
+
+if __name__ == "__main__":
+    import json, sys
     print(json.dumps(diagnose(text=sys.stdin.read()), indent=2, ensure_ascii=False))
