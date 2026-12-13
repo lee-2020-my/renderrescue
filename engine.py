@@ -75,11 +75,16 @@ def parse_fields(text):
     text = text.replace("\u00a0", " ").replace("\u202f", " ").replace("\u3000", " ")
     values = {}
     warnings = []
-    # Small dimensions can also describe a tile grid or a sample count.
-    pair = r"\b(\d{1,5})\s*[x×]\s*(\d{1,5})\b"
-    grouped = r"\b(?:tiles?|tile\s*count|grid|samples?|spatial|temporal|spp)\b"
-    dimensions = remove(grouped + r"\s*[:=：]?\s*" + pair, text)
-    dimensions = remove(pair + r"\s*(?:tiles?|grid|samples?|spp)\b(?!\s*(?:count|[:=：\d]))", dimensions)
+    # Extract tile grids separately so neither "tiles 2x2" nor "2x2 tiles"
+    # can replace the shot dimensions. Between two pairs prefer the smaller grid.
+    axes = r"\b(\d{1,3})\s*[x×]\s*(\d{1,3})\b"
+    grid_pattern = r"\b(?:tiles?|tile\s*count)\s*[=:]?\s*" + axes
+    reverse_pattern = axes + r"\s*tiles?\b(?!\s*(?:count|[:=：]|\d+\b(?!\s*[x×])))"
+    grid = search(grid_pattern, text)
+    reverse = search(reverse_pattern, text)
+    if reverse and (not grid or int(reverse[1]) * int(reverse[2]) < int(grid[1]) * int(grid[2])):
+        grid, grid_pattern = reverse, reverse_pattern
+    dimensions = remove(grid_pattern, text) if grid else text
     size = search(r"\b(\d{3,5})\s*[x×]\s*(\d{3,5})\b", dimensions)
     rx = search(r"(?:ResolutionX|OutputWidth)\s*[=:]\s*(\d{1,5})\b", text)
     ry = search(r"(?:ResolutionY|OutputHeight)\s*[=:]\s*(\d{1,5})\b", text)
@@ -95,6 +100,11 @@ def parse_fields(text):
                 label = key.upper()
                 break
         if not label:
+            # Exclude labeled grids before treating a small pair as a resolution.
+            pair = r"\b(\d{1,5})\s*[x×]\s*(\d{1,5})\b"
+            group = r"(?:\b(?:grid|samples?|spatial|temporal|spp)\b|采样|分块|网格)"
+            dimensions = remove(group + r"\s*[:=：]?\s*" + pair, dimensions)
+            dimensions = remove(pair + r"\s*" + group + r"(?!\s*(?:count|per\s*pixel|[:=：\d]))", dimensions)
             small = search(pair, dimensions)
             if small:
                 values["width"], values["height"] = int(small[1]), int(small[2])
@@ -106,11 +116,10 @@ def parse_fields(text):
         match = search("(?:" + pattern + r")\s*[=:：]?\s*(\d{1,5})\b", text)
         if match:
             values[field] = int(match[1])
-    spp = search(r"\b(?:samplesperpixel|spp)\s*[:=]?\s*(\d{1,5})\b", text)
+    spp = search(r"\b(?:samples\s*per\s*pixel|spp)\s*[:=]?\s*(\d{1,5})\b", text)
     if spp and "spatial_samples" not in values and "temporal_samples" not in values:
         values["spatial_samples"] = int(spp[1])
         warnings.append("SPP alone is a spatial estimate; confirm MRQ Spatial and Temporal counts.")
-    grid = search(r"\b(?:tiles?|tile\s*count)\s*[=:]?\s*(\d{1,3})\s*[x×]\s*(\d{1,3})\b", text)
     tx = search(r"TileCountX\s*[:=]?\s*(\d{1,3})\b", text)
     ty = search(r"TileCountY\s*[:=]?\s*(\d{1,3})\b", text)
     if grid or tx or ty:

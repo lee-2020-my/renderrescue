@@ -85,6 +85,8 @@ class AgentTest(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("CRITICAL", next_turn)
 
     async def test_chat_explains_imprecise_inputs(self):
+        await self.send("4K Lumen")
+        self.assertIn("3840x2160", await self.send("空间采样 8×8"))
         reply = await self.send("Path Tracer spp=64 tiles=2x3")
         self.assertIn("SPP alone is a spatial estimate", reply)
         self.assertIn("square grid", reply)

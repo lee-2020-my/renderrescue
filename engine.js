@@ -216,60 +216,69 @@ normalize = function flx_normalize (values) {
 };
 
 parse_fields = function flx_parse_fields (text) {
-    var denied, dimensions, field, found, grid, grouped, key, label, match, memory, name, negative, pair, pattern, resolution, rx, ry, signals, size, small, source, spp, stub10_seq, stub11_itr, stub12_, stub13_seq, stub14_itr, stub15_tgt, stub16_seq, stub17_itr, stub18_tgt, stub19_seq, stub20_itr, stub21_seq, stub22_itr, stub7_, stub8_, stub9_, symptom, tx, ty, values, warnings, x, y;
+    var axes, denied, dimensions, field, found, grid, grid_pattern, group, key, label, match, memory, name, negative, pair, pattern, resolution, reverse, reverse_pattern, rx, ry, signals, size, small, source, spp, stub10_, stub11_seq, stub12_itr, stub13_, stub14_seq, stub15_itr, stub16_tgt, stub17_seq, stub18_itr, stub19_tgt, stub20_seq, stub21_itr, stub22_seq, stub23_itr, stub7_, stub8_, stub9_, symptom, tx, ty, values, warnings, x, y;
     text = _pymeth_replace.call(((_pymeth_replace.call(_pymeth_replace.call(text, "\u00a0", " "), "\u202f", " "))), "\u3000", " ");
     values = ({});
     warnings = [];
-    pair = "\\b(\\d{1,5})\\s*[x\u00d7]\\s*(\\d{1,5})\\b";
-    grouped = "\\b(?:tiles?|tile\\s*count|grid|samples?|spatial|temporal|spp)\\b";
-    dimensions = remove((grouped + "\\s*[:=\uff1a]?\\s*") + pair, text);
-    dimensions = remove(pair + "\\s*(?:tiles?|grid|samples?|spp)\\b(?!\\s*(?:count|[:=\uff1a\\d]))", dimensions);
+    axes = "\\b(\\d{1,3})\\s*[x\u00d7]\\s*(\\d{1,3})\\b";
+    grid_pattern = "\\b(?:tiles?|tile\\s*count)\\s*[=:]?\\s*" + axes;
+    reverse_pattern = axes + "\\s*tiles?\\b(?!\\s*(?:count|[:=\uff1a]|\\d+\\b(?!\\s*[x\u00d7])))";
+    grid = search(grid_pattern, text);
+    reverse = search(reverse_pattern, text);
+    if ((_pyfunc_truthy(reverse) && ((((!_pyfunc_truthy(grid))) || ((_pyfunc_op_mult(_pyfunc_int(reverse[1]), _pyfunc_int(reverse[2]))) < (_pyfunc_op_mult(_pyfunc_int(grid[1]), _pyfunc_int(grid[2])))))))) {
+        stub7_ = [reverse, reverse_pattern];
+        grid = stub7_[0];grid_pattern = stub7_[1];
+    }
+    dimensions = (_pyfunc_truthy(grid))? (remove(grid_pattern, text)) : (text);
     size = search("\\b(\\d{3,5})\\s*[x\u00d7]\\s*(\\d{3,5})\\b", dimensions);
     rx = search("(?:ResolutionX|OutputWidth)\\s*[=:]\\s*(\\d{1,5})\\b", text);
     ry = search("(?:ResolutionY|OutputHeight)\\s*[=:]\\s*(\\d{1,5})\\b", text);
     label = "";
     if ((_pyfunc_truthy(rx) && _pyfunc_truthy(ry))) {
-        stub7_ = [_pyfunc_int(rx[1]), _pyfunc_int(ry[1])];
-        values["width"] = stub7_[0];values["height"] = stub7_[1];
-    } else if (_pyfunc_truthy(size)) {
-        stub8_ = [_pyfunc_int(size[1]), _pyfunc_int(size[2])];
+        stub8_ = [_pyfunc_int(rx[1]), _pyfunc_int(ry[1])];
         values["width"] = stub8_[0];values["height"] = stub8_[1];
+    } else if (_pyfunc_truthy(size)) {
+        stub9_ = [_pyfunc_int(size[1]), _pyfunc_int(size[2])];
+        values["width"] = stub9_[0];values["height"] = stub9_[1];
     } else {
-        stub10_seq = RESOLUTIONS;
-        if ((typeof stub10_seq === "object") && (!Array.isArray(stub10_seq))) { stub10_seq = Object.keys(stub10_seq);}
-        for (stub11_itr = 0; stub11_itr < stub10_seq.length; stub11_itr += 1) {
-            key = stub10_seq[stub11_itr];
+        stub11_seq = RESOLUTIONS;
+        if ((typeof stub11_seq === "object") && (!Array.isArray(stub11_seq))) { stub11_seq = Object.keys(stub11_seq);}
+        for (stub12_itr = 0; stub12_itr < stub11_seq.length; stub12_itr += 1) {
+            key = stub11_seq[stub12_itr];
             if (_pyfunc_truthy(search(("\\b" + key) + "\\b", text))) {
-                stub9_ = RESOLUTIONS[key];
-                values["width"] = stub9_[0];values["height"] = stub9_[1];
+                stub10_ = RESOLUTIONS[key];
+                values["width"] = stub10_[0];values["height"] = stub10_[1];
                 label = _pymeth_upper.call(key);
                 break;
             }
         }
         if ((!_pyfunc_truthy(label))) {
+            pair = "\\b(\\d{1,5})\\s*[x\u00d7]\\s*(\\d{1,5})\\b";
+            group = "(?:\\b(?:grid|samples?|spatial|temporal|spp)\\b|\u91c7\u6837|\u5206\u5757|\u7f51\u683c)";
+            dimensions = remove((group + "\\s*[:=\uff1a]?\\s*") + pair, dimensions);
+            dimensions = remove(((pair + "\\s*") + group) + "(?!\\s*(?:count|per\\s*pixel|[:=\uff1a\\d]))", dimensions);
             small = search(pair, dimensions);
             if (_pyfunc_truthy(small)) {
-                stub12_ = [_pyfunc_int(small[1]), _pyfunc_int(small[2])];
-                values["width"] = stub12_[0];values["height"] = stub12_[1];
+                stub13_ = [_pyfunc_int(small[1]), _pyfunc_int(small[2])];
+                values["width"] = stub13_[0];values["height"] = stub13_[1];
             }
         }
     }
-    stub13_seq = [["spatial_samples", "\\bspatial(?:\\s*samplecount|\\s+samples?)?|\u7a7a\u95f4\u91c7\u6837"], ["temporal_samples", "\\btemporal(?:\\s*samplecount|\\s+samples?)?|\u65f6\u95f4\u91c7\u6837"], ["tile_count", "\\b(?:tiles?|tile\\s*count)"]];
-    if ((typeof stub13_seq === "object") && (!Array.isArray(stub13_seq))) { stub13_seq = Object.keys(stub13_seq);}
-    for (stub14_itr = 0; stub14_itr < stub13_seq.length; stub14_itr += 1) {
-        stub15_tgt = stub13_seq[stub14_itr];
-        field = stub15_tgt[0]; pattern = stub15_tgt[1];
+    stub14_seq = [["spatial_samples", "\\bspatial(?:\\s*samplecount|\\s+samples?)?|\u7a7a\u95f4\u91c7\u6837"], ["temporal_samples", "\\btemporal(?:\\s*samplecount|\\s+samples?)?|\u65f6\u95f4\u91c7\u6837"], ["tile_count", "\\b(?:tiles?|tile\\s*count)"]];
+    if ((typeof stub14_seq === "object") && (!Array.isArray(stub14_seq))) { stub14_seq = Object.keys(stub14_seq);}
+    for (stub15_itr = 0; stub15_itr < stub14_seq.length; stub15_itr += 1) {
+        stub16_tgt = stub14_seq[stub15_itr];
+        field = stub16_tgt[0]; pattern = stub16_tgt[1];
         match = search(("(?:" + pattern) + ")\\s*[=:\uff1a]?\\s*(\\d{1,5})\\b", text);
         if (_pyfunc_truthy(match)) {
             values[field] = _pyfunc_int(match[1]);
         }
     }
-    spp = search("\\b(?:samplesperpixel|spp)\\s*[:=]?\\s*(\\d{1,5})\\b", text);
+    spp = search("\\b(?:samples\\s*per\\s*pixel|spp)\\s*[:=]?\\s*(\\d{1,5})\\b", text);
     if ((_pyfunc_truthy(spp) && ((!_pyfunc_op_contains("spatial_samples", values))) && ((!_pyfunc_op_contains("temporal_samples", values))))) {
         values["spatial_samples"] = _pyfunc_int(spp[1]);
         _pymeth_append.call(warnings, "SPP alone is a spatial estimate; confirm MRQ Spatial and Temporal counts.");
     }
-    grid = search("\\b(?:tiles?|tile\\s*count)\\s*[=:]?\\s*(\\d{1,3})\\s*[x\u00d7]\\s*(\\d{1,3})\\b", text);
     tx = search("TileCountX\\s*[:=]?\\s*(\\d{1,3})\\b", text);
     ty = search("TileCountY\\s*[:=]?\\s*(\\d{1,3})\\b", text);
     if (_pyfunc_truthy(_pyfunc_truthy(grid) || _pyfunc_truthy(tx) || ty)) {
@@ -298,11 +307,11 @@ parse_fields = function flx_parse_fields (text) {
     if (_pyfunc_truthy(memory)) {
         values["vram_available_gb"] = _pyfunc_float(memory[1]);
     }
-    stub16_seq = [["scene_complexity", "(?:scene(?: complexity)?|complexity)\\s*[:=]?\\s*(low|medium|high)\\b"], ["gpu_tier", "gpu tier\\s*[:=]?\\s*(entry|balanced|high_end)\\b"]];
-    if ((typeof stub16_seq === "object") && (!Array.isArray(stub16_seq))) { stub16_seq = Object.keys(stub16_seq);}
-    for (stub17_itr = 0; stub17_itr < stub16_seq.length; stub17_itr += 1) {
-        stub18_tgt = stub16_seq[stub17_itr];
-        key = stub18_tgt[0]; pattern = stub18_tgt[1];
+    stub17_seq = [["scene_complexity", "(?:scene(?: complexity)?|complexity)\\s*[:=]?\\s*(low|medium|high)\\b"], ["gpu_tier", "gpu tier\\s*[:=]?\\s*(entry|balanced|high_end)\\b"]];
+    if ((typeof stub17_seq === "object") && (!Array.isArray(stub17_seq))) { stub17_seq = Object.keys(stub17_seq);}
+    for (stub18_itr = 0; stub18_itr < stub17_seq.length; stub18_itr += 1) {
+        stub19_tgt = stub17_seq[stub18_itr];
+        key = stub19_tgt[0]; pattern = stub19_tgt[1];
         match = search(pattern, text);
         if (_pyfunc_truthy(match)) {
             values[key] = _pymeth_lower.call(match[1]);
@@ -310,10 +319,10 @@ parse_fields = function flx_parse_fields (text) {
     }
     signals = [];
     denied = [];
-    stub19_seq = SYMPTOMS;
-    if ((typeof stub19_seq === "object") && (!Array.isArray(stub19_seq))) { stub19_seq = Object.keys(stub19_seq);}
-    for (stub20_itr = 0; stub20_itr < stub19_seq.length; stub20_itr += 1) {
-        name = stub19_seq[stub20_itr];
+    stub20_seq = SYMPTOMS;
+    if ((typeof stub20_seq === "object") && (!Array.isArray(stub20_seq))) { stub20_seq = Object.keys(stub20_seq);}
+    for (stub21_itr = 0; stub21_itr < stub20_seq.length; stub21_itr += 1) {
+        name = stub20_seq[stub21_itr];
         pattern = SYMPTOMS[name];
         negative = (("(?:\\b(?:no|not|without|never|(?:did|do|does|is|was|has|have|had)n['\u2019]t)\\s+(?:(?:longer|more|any|crashing)\\s+)*(?:(?:signs?|evidence)\\s+of\\s+)?(?:(?:a|an|the)\\s+)?|\u6ca1\u6709|\u6ca1\u518d|\u6ca1|\u65e0|\u4e0d\u518d|\u4e0d\u662f|\u4e0d)" + "(?:") + pattern) + ")";
         source = (_pyfunc_op_equals(name, "crash"))? (remove(SYMPTOMS["gpu_fault"], text)) : (text);
@@ -327,10 +336,10 @@ parse_fields = function flx_parse_fields (text) {
         _pymeth_remove.call(signals, "crash");
     }
     if (_pyfunc_truthy(_pyfunc_op_contains("crash", denied) || (search("(?:\u4e0d\u518d|\u4e0d|\u6ca1\u518d|\u6ca1\u6709|\u6ca1)\u5d29(?:\u4e86|\u6e83)?", text)))) {
-        stub21_seq = ["crash", "oom", "gpu_fault"];
-        if ((typeof stub21_seq === "object") && (!Array.isArray(stub21_seq))) { stub21_seq = Object.keys(stub21_seq);}
-        for (stub22_itr = 0; stub22_itr < stub21_seq.length; stub22_itr += 1) {
-            symptom = stub21_seq[stub22_itr];
+        stub22_seq = ["crash", "oom", "gpu_fault"];
+        if ((typeof stub22_seq === "object") && (!Array.isArray(stub22_seq))) { stub22_seq = Object.keys(stub22_seq);}
+        for (stub23_itr = 0; stub23_itr < stub22_seq.length; stub23_itr += 1) {
+            symptom = stub22_seq[stub23_itr];
             if (_pyfunc_truthy(((!_pyfunc_op_contains(symptom, denied))) && ((!_pyfunc_op_contains(symptom, signals))))) {
                 _pymeth_append.call(denied, symptom);
             }
@@ -369,7 +378,7 @@ issue = function flx_issue (severity, title, evidence, fix) {
 };
 
 diagnose_values = function flx_diagnose_values (values, parsed) {
-    var after, before, candidate, color, copy_lines, cvars, finding, fix, investigations, issues, item, key, level, missing, n, noisy, over, ranked, s, signals, step, steps, stub23_seq, stub24_itr, stub25_seq, stub26_itr, stub27_seq, stub28_itr, stub29_seq, stub30_itr, stub31_seq, stub32_itr, stub33_seq, stub34_itr, warning;
+    var after, before, candidate, color, copy_lines, cvars, finding, fix, investigations, issues, item, key, level, missing, n, noisy, over, ranked, s, signals, step, steps, stub24_seq, stub25_itr, stub26_seq, stub27_itr, stub28_seq, stub29_itr, stub30_seq, stub31_itr, stub32_seq, stub33_itr, stub34_seq, stub35_itr, warning;
     s = normalize(values);
     signals = s["symptoms"];
     before = estimate_values(s, ESTIMATE_CONFIG);
@@ -439,34 +448,34 @@ diagnose_values = function flx_diagnose_values (values, parsed) {
         _pymeth_insert.call(issues, 0, issue("critical", "After settings still over VRAM budget", "The candidate is not safe for a full sequence.", "Reduce scene residency or output resolution and recheck one frame."));
         cvars = [];
     }
-    stub23_seq = parsed["warnings"];
-    if ((typeof stub23_seq === "object") && (!Array.isArray(stub23_seq))) { stub23_seq = Object.keys(stub23_seq);}
-    for (stub24_itr = 0; stub24_itr < stub23_seq.length; stub24_itr += 1) {
-        warning = stub23_seq[stub24_itr];
+    stub24_seq = parsed["warnings"];
+    if ((typeof stub24_seq === "object") && (!Array.isArray(stub24_seq))) { stub24_seq = Object.keys(stub24_seq);}
+    for (stub25_itr = 0; stub25_itr < stub24_seq.length; stub25_itr += 1) {
+        warning = stub24_seq[stub25_itr];
         _pymeth_append.call(issues, issue("medium", "Confirm input", "An input needs clarification.", warning));
     }
     if ((!_pyfunc_truthy(issues))) {
         _pymeth_append.call(issues, issue("low", "No dominant failure signal", "No matching fault was detected.", "Validate a short test render before committing to a sequence."));
     }
     ranked = [];
-    stub27_seq = ["critical", "high", "medium", "low"];
-    if ((typeof stub27_seq === "object") && (!Array.isArray(stub27_seq))) { stub27_seq = Object.keys(stub27_seq);}
-    for (stub28_itr = 0; stub28_itr < stub27_seq.length; stub28_itr += 1) {
-        level = stub27_seq[stub28_itr];
-        stub25_seq = issues;
-        if ((typeof stub25_seq === "object") && (!Array.isArray(stub25_seq))) { stub25_seq = Object.keys(stub25_seq);}
-        for (stub26_itr = 0; stub26_itr < stub25_seq.length; stub26_itr += 1) {
-            item = stub25_seq[stub26_itr];
+    stub28_seq = ["critical", "high", "medium", "low"];
+    if ((typeof stub28_seq === "object") && (!Array.isArray(stub28_seq))) { stub28_seq = Object.keys(stub28_seq);}
+    for (stub29_itr = 0; stub29_itr < stub28_seq.length; stub29_itr += 1) {
+        level = stub28_seq[stub29_itr];
+        stub26_seq = issues;
+        if ((typeof stub26_seq === "object") && (!Array.isArray(stub26_seq))) { stub26_seq = Object.keys(stub26_seq);}
+        for (stub27_itr = 0; stub27_itr < stub26_seq.length; stub27_itr += 1) {
+            item = stub26_seq[stub27_itr];
             if (_pyfunc_op_equals(item["severity"], level)) {
                 _pymeth_append.call(ranked, item);
             }
         }
     }
     investigations = [];
-    stub29_seq = ranked;
-    if ((typeof stub29_seq === "object") && (!Array.isArray(stub29_seq))) { stub29_seq = Object.keys(stub29_seq);}
-    for (stub30_itr = 0; stub30_itr < stub29_seq.length; stub30_itr += 1) {
-        finding = stub29_seq[stub30_itr];
+    stub30_seq = ranked;
+    if ((typeof stub30_seq === "object") && (!Array.isArray(stub30_seq))) { stub30_seq = Object.keys(stub30_seq);}
+    for (stub31_itr = 0; stub31_itr < stub30_seq.length; stub31_itr += 1) {
+        finding = stub30_seq[stub31_itr];
         if (_pyfunc_truthy(((!_pyfunc_op_contains(finding["fix"], steps))) && ((!_pyfunc_op_contains(finding["fix"], investigations))))) {
             _pymeth_append.call(investigations, finding["fix"]);
         }
@@ -476,10 +485,10 @@ diagnose_values = function flx_diagnose_values (values, parsed) {
         _pymeth_insert.call(steps, 0, "STOP: After settings still over VRAM budget. Do not queue the sequence.");
     }
     copy_lines = [];
-    stub31_seq = steps;
-    if ((typeof stub31_seq === "object") && (!Array.isArray(stub31_seq))) { stub31_seq = Object.keys(stub31_seq);}
-    for (stub32_itr = 0; stub32_itr < stub31_seq.length; stub32_itr += 1) {
-        step = stub31_seq[stub32_itr];
+    stub32_seq = steps;
+    if ((typeof stub32_seq === "object") && (!Array.isArray(stub32_seq))) { stub32_seq = Object.keys(stub32_seq);}
+    for (stub33_itr = 0; stub33_itr < stub32_seq.length; stub33_itr += 1) {
+        step = stub32_seq[stub33_itr];
         _pymeth_append.call(copy_lines, ("; " + step));
     }
     if (_pyfunc_truthy(cvars)) {
@@ -487,10 +496,10 @@ diagnose_values = function flx_diagnose_values (values, parsed) {
         _pymeth_extend.call(copy_lines, cvars);
     }
     missing = [];
-    stub33_seq = ["resolution", "renderer", "spatial_samples", "temporal_samples", "tile_count", "vram_available_gb", "scene_complexity", "gpu_tier"];
-    if ((typeof stub33_seq === "object") && (!Array.isArray(stub33_seq))) { stub33_seq = Object.keys(stub33_seq);}
-    for (stub34_itr = 0; stub34_itr < stub33_seq.length; stub34_itr += 1) {
-        key = stub33_seq[stub34_itr];
+    stub34_seq = ["resolution", "renderer", "spatial_samples", "temporal_samples", "tile_count", "vram_available_gb", "scene_complexity", "gpu_tier"];
+    if ((typeof stub34_seq === "object") && (!Array.isArray(stub34_seq))) { stub34_seq = Object.keys(stub34_seq);}
+    for (stub35_itr = 0; stub35_itr < stub34_seq.length; stub35_itr += 1) {
+        key = stub34_seq[stub35_itr];
         if ((!_pyfunc_op_contains(key, parsed["found"]))) {
             _pymeth_append.call(missing, key);
         }
