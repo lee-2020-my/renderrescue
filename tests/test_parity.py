@@ -22,6 +22,8 @@ class BrowserParity(unittest.TestCase):
 
     def test_full_diagnoses(self):
         texts = [
+            "4K Path Tracer 128x128 samples\n8GB VRAM", "4K Spatial Samples:\n128x128",
+            "4K SPP:128x128",
             "Resolution 3840x2160 Spatial Samples: 8", "Tiles 2x2 Spatial Samples: 8",
             "512 spp 3840x2160 Path Tracer",
             "tiles：2x2 Resolution 64x64",

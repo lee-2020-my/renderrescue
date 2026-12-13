@@ -216,15 +216,19 @@ normalize = function flx_normalize (values) {
 };
 
 parse_fields = function flx_parse_fields (text) {
-    var axes, denied, dimensions, field, found, grid, grid_pattern, key, label, match, memory, name, negative, pair, pattern, prefix, resolution, reverse, reverse_pattern, rx, ry, signals, size, small, source, spp, spp_label, stub10_, stub11_seq, stub12_itr, stub13_, stub14_seq, stub15_itr, stub16_tgt, stub17_seq, stub18_itr, stub19_tgt, stub20_seq, stub21_itr, stub22_seq, stub23_itr, stub7_, stub8_, stub9_, suffix, symptom, tx, ty, values, warnings, x, y;
+    var axes, count_first, denied, dimensions, field, found, grid, grid_pattern, key, label, match, memory, name, negative, next_value, pair, pattern, prefix, resolution, reverse, reverse_pattern, rx, ry, signals, size, small, source, spp, spp_label, stub10_, stub11_seq, stub12_itr, stub13_, stub14_seq, stub15_itr, stub16_tgt, stub17_seq, stub18_itr, stub19_tgt, stub20_seq, stub21_itr, stub22_seq, stub23_itr, stub7_, stub8_, stub9_, suffix, symptom, tx, ty, values, warnings, x, y;
     text = _pymeth_replace.call(((_pymeth_replace.call(_pymeth_replace.call(text, "\u00a0", " "), "\u202f", " "))), "\u3000", " ");
     values = ({});
     warnings = [];
     pair = "\\b(\\d{1,5})\\s*[x\u00d7]\\s*(\\d{1,5})\\b";
-    prefix = "(?:\\b(?:grid|samples?|spatial|temporal)\\b|\u91c7\u6837|\u5206\u5757|\u7f51\u683c)";
+    spp_label = "\\b(?:samples\\s*per\\s*pixel|spp)\\b";
+    count_first = ("(?:^|[\\s,;])(\\d{1,5})[ \\t]+" + spp_label) + "(?!\\s*[:=\uff1a])";
+    dimensions = remove(count_first, text);
+    prefix = ("(?:\\b(?:grid|samples?|spatial|temporal|sample\\s*count)\\b|\u91c7\u6837|\u5206\u5757|\u7f51\u683c|" + spp_label) + ")";
+    dimensions = remove((prefix + "\\s*[:=\uff1a]?\\s*") + pair, dimensions);
     suffix = "(?:\\b(?:grid|samples?|spp)\\b|\u91c7\u6837|\u5206\u5757|\u7f51\u683c)";
-    dimensions = remove((prefix + "[ \\t]*[:=\uff1a]?[ \\t]*") + pair, text);
-    dimensions = remove(((pair + "[ \\t]*") + suffix) + "(?!\\s*(?:count|per\\s*pixel|[:=\uff1a\\d]))", dimensions);
+    next_value = "[ \\t]*(?:count|per\\s*pixel|[:=\uff1a]|\\d+\\b(?![ \\t]*gi?b))";
+    dimensions = remove(((((pair + "[ \\t]*") + suffix) + "(?!") + next_value) + ")", dimensions);
     axes = "\\b(\\d{1,3})\\s*[x\u00d7]\\s*(\\d{1,3})\\b";
     grid_pattern = "\\b(?:tiles?|tile\\s*count)\\s*[=:\uff1a]?\\s*" + axes;
     reverse_pattern = axes + "[ \\t]*tiles?\\b(?!\\s*(?:count|[:=\uff1a]|\\d+\\b(?!\\s*[x\u00d7])))";
@@ -277,10 +281,9 @@ parse_fields = function flx_parse_fields (text) {
             values[field] = _pyfunc_int(match[1]);
         }
     }
-    spp_label = "\\b(?:samples\\s*per\\s*pixel|spp)\\b";
     spp = search(spp_label + "\\s*[:=\uff1a]?\\s*(\\d{1,5})\\b(?!\\s*(?:gi?b|[x\u00d7]\\s*\\d))", text);
     if ((!_pyfunc_truthy(spp))) {
-        spp = search("\\b(\\d{1,5})[ \\t]+" + spp_label, text);
+        spp = search(count_first, text);
     }
     if ((_pyfunc_truthy(spp) && ((!_pyfunc_op_contains("spatial_samples", values))) && ((!_pyfunc_op_contains("temporal_samples", values))))) {
         values["spatial_samples"] = _pyfunc_int(spp[1]);
