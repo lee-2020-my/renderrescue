@@ -1,0 +1,6 @@
+LogMovieRenderQueue: Rendering frame 120 at 3840x2160
+MovieRenderPipeline: SpatialSampleCount=8 TemporalSampleCount=8 TileCount=1
+LogRenderer: Lumen enabled, Nanite enabled
+LogD3D12RHI: Error: Out of memory allocating render target
+LogD3D12RHI: DXGI_ERROR_DEVICE_REMOVED
+User note: 12 GB VRAM card, render is very slow and then crashes
