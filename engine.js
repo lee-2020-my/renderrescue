@@ -217,7 +217,7 @@ normalize = function flx_normalize (values) {
 
 parse_fields = function flx_parse_fields (text) {
     var denied, field, found, grid, key, label, match, memory, name, negative, pattern, resolution, rx, ry, signals, size, source, spp, stub10_seq, stub11_itr, stub12_seq, stub13_itr, stub14_tgt, stub15_seq, stub16_itr, stub17_tgt, stub18_seq, stub19_itr, stub20_seq, stub21_itr, stub7_, stub8_, stub9_, symptom, tx, ty, values, warnings, x, y;
-    text = _pymeth_replace.call(_pymeth_replace.call(text, "\u00a0", " "), "\u202f", " ");
+    text = _pymeth_replace.call(((_pymeth_replace.call(_pymeth_replace.call(text, "\u00a0", " "), "\u202f", " "))), "\u3000", " ");
     values = ({});
     warnings = [];
     size = search("\\b(\\d{3,5})\\s*[x\u00d7]\\s*(\\d{3,5})\\b", text);

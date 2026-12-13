@@ -111,6 +111,7 @@ class AuditParserTests(unittest.TestCase):
             ("渲染崩了，显存不足", ["oom"]),
             ("Render crashed: out of video memory", ["oom"]),
             ("渲染崩溃，GPU 超时", ["gpu_fault"]),
+            ("渲染崩了，GPU\u3000超时", ["gpu_fault"]),
             ("Render crashed: TDR", ["gpu_fault"]),
             ("render crashed after a GPU driver timeout", ["gpu_fault"]),
             ("Display driver timed out", ["gpu_fault"]),
