@@ -75,7 +75,12 @@ def parse_fields(text):
     text = text.replace("\u00a0", " ").replace("\u202f", " ").replace("\u3000", " ")
     values = {}
     warnings = []
-    size = search(r"\b(\d{3,5})\s*[x×]\s*(\d{3,5})\b", text)
+    # Small dimensions can also describe a tile grid or a sample count.
+    pair = r"\b(\d{1,5})\s*[x×]\s*(\d{1,5})\b"
+    grouped = r"\b(?:tiles?|tile\s*count|grid|samples?|spatial|temporal|spp)\b"
+    dimensions = remove(grouped + r"\s*[:=：]?\s*" + pair, text)
+    dimensions = remove(pair + r"\s*(?:tiles?|grid|samples?|spp)\b(?!\s*(?:count|[:=：\d]))", dimensions)
+    size = search(r"\b(\d{3,5})\s*[x×]\s*(\d{3,5})\b", dimensions)
     rx = search(r"(?:ResolutionX|OutputWidth)\s*[=:]\s*(\d{1,5})\b", text)
     ry = search(r"(?:ResolutionY|OutputHeight)\s*[=:]\s*(\d{1,5})\b", text)
     label = ""
@@ -89,6 +94,10 @@ def parse_fields(text):
                 values["width"], values["height"] = RESOLUTIONS[key]
                 label = key.upper()
                 break
+        if not label:
+            small = search(pair, dimensions)
+            if small:
+                values["width"], values["height"] = int(small[1]), int(small[2])
     for field, pattern in [
         ["spatial_samples", r"\bspatial(?:\s*samplecount|\s+samples?)?|空间采样"],
         ["temporal_samples", r"\btemporal(?:\s*samplecount|\s+samples?)?|时间采样"],

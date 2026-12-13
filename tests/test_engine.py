@@ -172,6 +172,14 @@ class AuditParserTests(unittest.TestCase):
                 self.assertEqual(parse_text(text)["signals"], expected)
         self.assertIn("TDR", diagnose(text="DXGI_ERROR_DEVICE_HUNG")["issues"][0]["title"])
 
+    def test_small_dimensions_are_not_tile_or_sample_grids(self):
+        for label in ["64×64 Lumen spatial 32", "tiles=2x2 64x64", "64x64, 2x2 tiles",
+                      "64x64 tiles 2", "64x64 spatial 8", "64x64 tiles=2x2"]:
+            result = diagnose(text=label)["settings"]
+            self.assertEqual((result["width"], result["height"]), (64, 64))
+        for label in ["tiles=2x2", "2x2 tiles", "spatial 4x4", "8x8 samples"]:
+            self.assertNotIn("resolution", parse_text(label)["found"])
+
     def test_square_tile_aliases(self):
         for suffix in ["TileCountX=2 TileCountY=2", "tiles=2x2", "Tile Count = 2", "tiles 2×2"]:
             result = diagnose(text="3840x2160 " + suffix)

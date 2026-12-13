@@ -22,6 +22,7 @@ class BrowserParity(unittest.TestCase):
 
     def test_full_diagnoses(self):
         texts = [
+            "64×64 Lumen spatial 32", "tiles=2x2 64x64", "4K 2x2 tiles", "8x8 samples",
             "render crashed, NVIDIA driver timed out", "no NVIDIA driver timeout",
             "渲染崩了，日志显示超时", "显示驱动程序超时",
             "256x128 Lumen spatial 4 temporal 8",
