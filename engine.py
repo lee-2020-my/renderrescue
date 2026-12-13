@@ -37,7 +37,8 @@ SYMPTOMS = {
     "oom": r"\bout of (?:video )?(?:memory|vram)\b|\boom\b|显存爆|爆显存|显存(?:不足|不够|耗尽|溢出)|内存不足",
     "gpu_fault": (r"dxgi_error_device_(?:hung|removed|reset)|\btdr\b|d3d\s+device\s+removed|"
                   r"\bgpu\s*(?:crash(?:ed|es|ing)?|挂起|崩溃)|"
-                  r"(?:\b(?:gpu|display|graphics)|显卡|显示)\s*(?:(?:driver|驱动程序|驱动)\s*)?(?:timed?\s*out\b|超时)|"
+                  r"(?:(?:\b(?:gpu|graphics)|显卡)\s*(?:driver|驱动(?:程序)?)?|"
+                  r"(?:\bdisplay|显示)\s*(?:driver|驱动(?:程序)?))\s*(?:timed?\s*out\b|超时)|"
                   r"设备移除|设备挂起"),
     "crash": r"\bcrash(?:ed|es|ing)?\b|(?:渲染(?:时)?|引擎)?(?:崩溃|崩了|闪退)",
     "noise": r"\b(?:noise|noisy|fireflies|grainy)\b|噪点|噪波|噪声",

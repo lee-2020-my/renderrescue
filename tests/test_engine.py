@@ -120,6 +120,8 @@ class AuditParserTests(unittest.TestCase):
             ("The network driver timed out", []),
             ("渲染崩了，音频驱动超时", ["crash"]),
             ("显卡驱动超时", ["gpu_fault"]),
+            ("渲染崩了，日志显示超时", ["crash"]),
+            ("显示驱动程序超时", ["gpu_fault"]),
             ("no GPU driver timeout", []),
             ("Render crashed, no signs of a display driver timeout", ["crash"]),
             ("no evidence of a GPU timeout, still noisy", ["noise"]),
