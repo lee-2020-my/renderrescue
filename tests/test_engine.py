@@ -98,6 +98,30 @@ class FeedbackRegressionTests(unittest.TestCase):
 
 
 class AuditParserTests(unittest.TestCase):
+    def test_unexplained_crash_is_not_a_memory_or_device_diagnosis(self):
+        for text in ["4K 渲染崩了", "渲染崩溃", "渲染时闪退", "My render keeps crashing"]:
+            with self.subTest(text=text):
+                result = diagnose(text=text)
+                self.assertEqual(result["signals"], ["crash"])
+                self.assertIn("cause unknown", result["issues"][0]["title"])
+                self.assertEqual(result["settings"], result["after_settings"])
+
+    def test_specific_error_takes_priority_over_crash(self):
+        for text, expected in [
+            ("渲染崩了，显存不足", ["oom"]),
+            ("Render crashed: out of video memory", ["oom"]),
+            ("渲染崩溃，GPU 超时", ["gpu_fault"]),
+            ("Render crashed: TDR", ["gpu_fault"]),
+            ("GPU timeout, no OOM", ["gpu_fault"]),
+            ("no GPU crash", []),
+            ("没有GPU崩溃", []),
+            ("渲染没有崩溃，也不是显存不足", []),
+            ("不崩了，但还有噪点", ["noise"]),
+            ("No more crashes, still noisy", ["noise"]),
+        ]:
+            with self.subTest(text=text):
+                self.assertEqual(parse_text(text)["signals"], expected)
+
     def test_natural_language_sentence(self):
         d = diagnose(text="My 4K UE5 render keeps crashing out of VRAM, spatial 8 temporal 8, 12GB card, Lumen")
         self.assertEqual((d["settings"]["spatial_samples"], d["settings"]["temporal_samples"]), (8, 8))

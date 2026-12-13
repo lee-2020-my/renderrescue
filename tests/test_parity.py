@@ -14,6 +14,11 @@ class BrowserParity(unittest.TestCase):
 
     def test_full_diagnoses(self):
         texts = [
+            "4K 渲染崩了", "Render crashed", "渲染崩溃，GPU 超时", "Render crashed: TDR",
+            "渲染崩了，显存不足", "My render crashed: out of video memory",
+            "不崩了，但还有噪点", "No more crashes, still noisy",
+            "渲染没有崩溃，也不是显存不足", "GPU timeout, no OOM",
+            "no GPU crash", "没有GPU崩溃",
             "4K spatial\u00a08 temporal\u202f8 8\u00a0GB card",
             "TEXTURE POOL OVER 323 MiB BUDGET",
             "preview 1280x720 ResolutionX=3840 ResolutionY=2160 8GB card",

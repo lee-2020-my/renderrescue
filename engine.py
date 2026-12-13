@@ -34,8 +34,9 @@ RESOLUTIONS = {
 POOL = r"texture\s+(?:streaming\s+)?pool\s+(?:is\s+)?"
 OVER_BUDGET = r"over\s+(?:(?:by\s+)?\d+(?:\.\d+)?\s*[kmgt]?i?b\s+)?budget"
 SYMPTOMS = {
-    "oom": r"\bout of (?:video )?(?:memory|vram)\b|\boom\b|显存爆|爆显存|显存不足|内存不足",
-    "gpu_fault": r"dxgi_error_device_(?:hung|removed|reset)|gpu\s+crash(?:ed)?|d3d\s+device\s+removed|设备移除|设备挂起",
+    "oom": r"\bout of (?:video )?(?:memory|vram)\b|\boom\b|显存爆|爆显存|显存(?:不足|不够|耗尽|溢出)|内存不足",
+    "gpu_fault": r"dxgi_error_device_(?:hung|removed|reset)|\btdr\b|gpu\s*(?:crash(?:ed|es|ing)?|timed?\s*out|超时|挂起|崩溃)|d3d\s+device\s+removed|设备移除|设备挂起|显卡超时|驱动超时",
+    "crash": r"\bcrash(?:ed|es|ing)?\b|(?:渲染(?:时)?|引擎)?(?:崩溃|崩了|闪退)",
     "noise": r"\b(?:noise|noisy|fireflies|grainy)\b|噪点|噪波|噪声",
     "washed_out": r"\b(?:washed[ -]?out|too bright|grey|gray|flat looking)\b|发灰|发白|灰蒙蒙",
     "slow": r"\b(?:slow|takes forever|hours per frame)\b|太慢|渲染慢",
@@ -127,14 +128,19 @@ def parse_fields(text):
     denied = []
     for name in SYMPTOMS:
         pattern = SYMPTOMS[name]
-        negative = (r"(?:\b(?:no|not|without|never)\s+(?:(?:longer|more|any|crashing)\s+)*|没有|无|不再|不)"
+        negative = (r"(?:\b(?:no|not|without|never)\s+(?:(?:longer|more|any|crashing)\s+)*|没有|没再|没|无|不再|不是|不)"
                     + "(?:" + pattern + ")")
-        if search(pattern, remove(negative, text)):
+        source = remove(SYMPTOMS["gpu_fault"], text) if name == "crash" else text
+        if search(pattern, remove(negative, source)):
             signals.append(name)
-        elif search(negative, text):
+        elif search(negative, source):
             denied.append(name)
-    if search(r"\b(?:not|no longer|no)\s+crash(?:ing|es)?\b", text):
-        denied.extend(["oom", "gpu_fault"])
+    if "crash" in signals and ("oom" in signals or "gpu_fault" in signals):
+        signals.remove("crash")
+    if "crash" in denied or search(r"(?:不再|不|没再|没有|没)崩(?:了|溃)?", text):
+        for symptom in ["crash", "oom", "gpu_fault"]:
+            if symptom not in denied and symptom not in signals:
+                denied.append(symptom)
     if search(POOL + r"(?:within\s+budget|(?:not|no longer)\s+" + OVER_BUDGET + ")", text):
         denied.append("texture_pool")
     found = values.copy()
@@ -190,6 +196,10 @@ def diagnose_values(values, parsed):
         issues.append(issue("medium", "Estimate fits VRAM, but a crash was reported",
                             "Texture and scene memory can exceed this estimate.",
                             "Measure peak usage with stat RHI and check texture streaming before retrying."))
+    if "crash" in signals:
+        issues.append(issue("high", "Render crash: cause unknown",
+                            "A crash alone does not identify a memory or device fault.",
+                            "Check the first error in Saved/Logs. Share a redacted excerpt around the failure."))
     if "gpu_fault" in signals:
         issues.append(issue("high", "GPU device fault: check for TDR timeout",
                             "Device removal or a hang alone does not prove OOM.",

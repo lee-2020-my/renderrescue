@@ -63,6 +63,17 @@ class AgentTest(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("Candidate", second)
         self.assertNotIn("Visible noise", await self.send("no noise"))
 
+    async def test_crash_follow_up_in_chinese(self):
+        first = await self.send("4K 渲染崩了，空间采样 4 时间采样 8，16GB 显存")
+        self.assertIn("cause unknown", first)
+        self.assertNotIn("TDR", first)
+        second = await self.send("现在不崩了，但有噪点")
+        self.assertIn("3840x2160 lumen · spatial 4 temporal 8 · Tile Count 1 per side · 16 GB", second)
+        self.assertNotIn("crash", second)
+        self.assertIn("Visible noise", second)
+        self.assertIn("TDR", await self.send("GPU 超时"))
+        self.assertNotIn("TDR", await self.send("现在不崩了"))
+
     async def test_budget_changes_but_proposal_never_becomes_input(self):
         first = await self.send(PRESETS["mrq_4k_oom"]["text"])
         self.assertIn("CRITICAL: After settings still over VRAM budget", first)
