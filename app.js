@@ -167,7 +167,8 @@ function diagnose(save = true) {
       warnings: source.warnings,
       preset: Object.keys(CASES).find((key) => CASES[key][2] === text),
     };
-    runs = [item, ...readHistory()].slice(0, 5);
+    // Other tabs sync via storage events; disk may lack recent in-memory runs.
+    runs = [item, ...runs].slice(0, 5);
     persist();
   }
 }
