@@ -75,7 +75,7 @@ _RESOLUTION_KEYWORDS = {
     "1440p": (2560, 1440), "2k": (2560, 1440), "1080p": (1920, 1080), "720p": (1280, 720),
 }
 _SYMPTOM_PATTERNS = {
-    "oom": r"out of memory|\boom\b|dxgi_error_device_removed|dxgi_error_device_hung|gpu\s+crashed?|gpu\s+crash|d3d\s+device\s+removed|显存爆|爆显存|内存不足|设备移除|设备挂起",
+    "oom": r"out of (?:video )?memory|crashing out of vram|out of vram|\boom\b|dxgi_error_device_removed|dxgi_error_device_hung|gpu\s+crashed?|gpu\s+crash|d3d\s+device\s+removed|显存爆|爆显存|内存不足|设备移除|设备挂起",
     "noise": r"\bnoise\b|noisy|fireflies|grainy|噪点|噪波|噪声",
     "washed_out": r"washed[ -]?out|too bright|grey|gray|flat looking|发灰|发白|灰蒙蒙",
     "slow": r"too slow|very slow|takes forever|hours per frame|太慢|渲染慢",
@@ -121,13 +121,19 @@ def parse_text(text: str) -> dict:
     if tile_xy: s.tile_count = int(tile_xy.group(1)) * int(tile_xy.group(2)); found["tile_count"] = s.tile_count
     elif tx and ty: s.tile_count = tx * ty; found["tile_count"] = s.tile_count
     elif tile_n: s.tile_count = tile_n; found["tile_count"] = tile_n
+    sp = _first_int([r"spatial(?:\s+samples?)?\s*[=:]?\s*(\d+)"], text)
+    if sp and "spatial_samples" not in found: s.spatial_samples = sp; found["spatial_samples"] = sp
+    tp = _first_int([r"temporal(?:\s+samples?)?\s*[=:]?\s*(\d+)"], text)
+    if tp and "temporal_samples" not in found: s.temporal_samples = tp; found["temporal_samples"] = tp
     low = text.lower()
     if re.search(r"path\s*tracer|pathtracing|path tracing|路径追踪", text, re.I): s.renderer = "path_tracer"; found["renderer"] = s.renderer
     elif "lumen" in low or "勒门" in text: s.renderer = "lumen"; found["renderer"] = s.renderer
-    vram = re.search(r"(\d+(?:\.\d+)?)\s*(?:gb|gib)\s*(?:vram|显存)|(?:vram|显存)\s*[=:]?\s*(\d+(?:\.\d+)?)\s*(?:gb|gib)?", text, re.I)
+    vram = re.search(r"(\d+(?:\.\d+)?)\s*(?:gb|gib)\s*(?:vram|显存|card|gpu)|(?:vram|显存)\s*[=:]?\s*(\d+(?:\.\d+)?)\s*(?:gb|gib)?", text, re.I)
     if vram:
         value = vram.group(1) or vram.group(2); s.vram_available_gb = float(value); found["vram_available_gb"] = s.vram_available_gb
-    signals = [name for name, pattern in _SYMPTOM_PATTERNS.items() if re.search(pattern, text, re.I)]
+    cleaned = re.sub(r"\b(?:no|not|without|never)\s+(?:more\s+)?(?:noise|noisy|oom|crash(?:ing|es)?|flicker)\b", "", text, flags=re.I)
+    cleaned = re.sub(r"(?:没有|无|不)(?:噪点|噪声|爆显存|闪烁)", "", cleaned)
+    signals = [name for name, pattern in _SYMPTOM_PATTERNS.items() if re.search(pattern, cleaned, re.I)]
     s.symptoms = signals
     return {"settings": s.normalized(), "found": found, "signals": signals}
 

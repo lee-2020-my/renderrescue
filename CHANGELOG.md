@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.6 — 2026-12-13 (parser audit fixes)
+
+Natural-language input now parses ("spatial 8 temporal 8, 12GB card,
+crashing out of VRAM"), "Out of video memory" is recognised, negations
+("no noise, no OOM") and words like Bloom no longer false-trigger.
+
 ## v0.5 — 2026-12-13 (external audit fixes)
 
 Strict external audit (45/100) found the four preset cards only filled the

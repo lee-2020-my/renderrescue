@@ -91,3 +91,16 @@ class FeedbackRegressionTests(unittest.TestCase):
         titles = [i["title"] for i in result["issues"]]
         self.assertNotIn("Peak VRAM over budget (OOM risk)", titles)
         self.assertIn("Estimate fits VRAM, but a crash was reported", titles)
+
+
+class AuditParserTests(unittest.TestCase):
+    def test_natural_language_sentence(self):
+        d = diagnose(text="My 4K UE5 render keeps crashing out of VRAM, spatial 8 temporal 8, 12GB card, Lumen")
+        self.assertEqual((d["settings"]["spatial_samples"], d["settings"]["temporal_samples"]), (8, 8))
+        self.assertEqual(d["settings"]["vram_available_gb"], 12)
+        self.assertIn("oom", d["signals"])
+
+    def test_out_of_video_memory_and_negation(self):
+        self.assertIn("oom", diagnose(text="Out of video memory trying to allocate a rendering resource")["signals"])
+        d = diagnose(text="no noise, no OOM, Bloom looks fine")
+        self.assertNotIn("noise", d["signals"]); self.assertNotIn("oom", d["signals"])
