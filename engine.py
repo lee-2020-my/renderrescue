@@ -78,11 +78,13 @@ def parse_fields(text):
     # A sample pair is neither an output size nor a tile grid.
     pair = r"\b(\d{1,5})\s*[x×]\s*(\d{1,5})\b"
     spp_label = r"\b(?:samples\s*per\s*pixel|spp)\b"
-    # A count before SPP belongs to that label, not the pair that follows it.
-    count_first = r"(?:^|[\s,;])(\d{1,5})[ \t]+" + spp_label + r"(?!\s*[:=：])"
-    dimensions = remove(count_first, text)
+    # Keep pairs intact: neither axis can be a count before an SPP label.
+    spp = search(spp_label + r"\s*[:=：]?\s*(\d{1,5})\b(?!\s*(?:gi?b|[x×]\s*\d))", text)
+    if not spp:
+        spp = search(r"\b(\d{1,5})[ \t]+" + spp_label, remove(pair, text))
+    dimensions = remove(spp_label, text) if spp else text
     prefix = r"(?:\b(?:grid|samples?|spatial|temporal|sample\s*count)\b|采样|分块|网格|" + spp_label + ")"
-    dimensions = remove(prefix + r"\s*[:=：]?\s*" + pair, dimensions)
+    dimensions = remove(prefix + r"(?:\s*[:=：]\s*|[ \t]*)" + pair, dimensions)
     # A trailing label ends at the line break. A memory amount isn't a sample count.
     suffix = r"(?:\b(?:grid|samples?|spp)\b|采样|分块|网格)"
     next_value = r"[ \t]*(?:count|per\s*pixel|[:=：]|\d+\b(?![ \t]*gi?b))"
@@ -124,9 +126,6 @@ def parse_fields(text):
         match = search("(?:" + pattern + r")\s*[=:：]?\s*(\d{1,5})\b", text)
         if match:
             values[field] = int(match[1])
-    spp = search(spp_label + r"\s*[:=：]?\s*(\d{1,5})\b(?!\s*(?:gi?b|[x×]\s*\d))", text)
-    if not spp:
-        spp = search(count_first, text)
     if spp and "spatial_samples" not in values and "temporal_samples" not in values:
         values["spatial_samples"] = int(spp[1])
         warnings.append("SPP alone is a spatial estimate; confirm MRQ Spatial and Temporal counts.")

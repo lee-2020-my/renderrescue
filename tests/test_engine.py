@@ -190,6 +190,13 @@ class AuditParserTests(unittest.TestCase):
         self.assertEqual(diagnose(text="spatial 8x4\nTiles 16x16")["settings"]["tile_count"], 16)
 
     def test_sample_labels_preserve_adjacent_dimensions(self):
+        for text in ["4K Path Tracer (512 spp)", "3840 x 2160 spp 512", "3840x2160 SPP\n512",
+                     "512 samples per pixel 3840 x 2160", "3840 × 2160 SPP: 512"]:
+            with self.subTest(text=text):
+                settings = diagnose(text=text)["settings"]
+                self.assertEqual((settings["width"], settings["height"], settings["spatial_samples"]),
+                                 (3840, 2160, 512))
+        self.assertEqual(diagnose(text="8x8 samples\n3840x2160")["settings"]["width"], 3840)
         for label in ["128x128 samples\n8GB VRAM", "128x128 samples 8 GB VRAM",
                       "Spatial Samples:\n128x128", "SPP:128x128", "Samples Per Pixel = 128x128"]:
             with self.subTest(label=label):
