@@ -198,11 +198,11 @@ parse_fields = function flx_parse_fields (text) {
     rx = search("(?:ResolutionX|OutputWidth)\\s*[=:]\\s*(\\d{1,5})\\b", text);
     ry = search("(?:ResolutionY|OutputHeight)\\s*[=:]\\s*(\\d{1,5})\\b", text);
     label = "";
-    if (_pyfunc_truthy(size)) {
-        stub7_ = [_pyfunc_int(size[1]), _pyfunc_int(size[2])];
+    if ((_pyfunc_truthy(rx) && _pyfunc_truthy(ry))) {
+        stub7_ = [_pyfunc_int(rx[1]), _pyfunc_int(ry[1])];
         values["width"] = stub7_[0];values["height"] = stub7_[1];
-    } else if ((_pyfunc_truthy(rx) && _pyfunc_truthy(ry))) {
-        stub8_ = [_pyfunc_int(rx[1]), _pyfunc_int(ry[1])];
+    } else if (_pyfunc_truthy(size)) {
+        stub8_ = [_pyfunc_int(size[1]), _pyfunc_int(size[2])];
         values["width"] = stub8_[0];values["height"] = stub8_[1];
     } else {
         stub10_seq = RESOLUTIONS;

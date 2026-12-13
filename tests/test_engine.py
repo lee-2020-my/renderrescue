@@ -7,6 +7,11 @@ from engine import PRESETS, RenderSettings, diagnose, estimate, parse_text
 
 
 class TestParsing(unittest.TestCase):
+    def test_output_takes_priority_over_preview_dimensions(self):
+        result = diagnose(text="preview 1280x720 OutputWidth=3840 OutputHeight=2160 8GB card")
+        self.assertEqual(result["parsed_from_text"]["resolution"], "3840x2160")
+        self.assertFalse(result["before"]["fits_in_vram"])
+
     def test_resolution_samples_tiles_and_parsed_fields(self):
         r = parse_text("ResolutionX=7680 ResolutionY=4320 SamplesPerPixel=8 TileCountX=2 TileCountY=2")
         s = r["settings"]

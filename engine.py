@@ -70,10 +70,10 @@ def parse_fields(text):
     rx = search(r"(?:ResolutionX|OutputWidth)\s*[=:]\s*(\d{1,5})\b", text)
     ry = search(r"(?:ResolutionY|OutputHeight)\s*[=:]\s*(\d{1,5})\b", text)
     label = ""
-    if size:
-        values["width"], values["height"] = int(size[1]), int(size[2])
-    elif rx and ry:
+    if rx and ry:
         values["width"], values["height"] = int(rx[1]), int(ry[1])
+    elif size:
+        values["width"], values["height"] = int(size[1]), int(size[2])
     else:
         for key in RESOLUTIONS:
             if search(r"\b" + key + r"\b", text):
