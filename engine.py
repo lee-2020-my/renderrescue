@@ -134,7 +134,7 @@ def parse_fields(text):
             denied.append(name)
     if search(r"\b(?:not|no longer|no)\s+crash(?:ing|es)?\b", text):
         denied.extend(["oom", "gpu_fault"])
-    if search(r"texture\s+(?:streaming\s+)?pool\s+(?:is\s+)?within budget", text):
+    if search(POOL + r"(?:within\s+budget|(?:not|no longer)\s+" + OVER_BUDGET + ")", text):
         denied.append("texture_pool")
     found = values.copy()
     if "width" in values:

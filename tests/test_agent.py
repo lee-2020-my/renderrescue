@@ -73,6 +73,12 @@ class AgentTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn("a crash was reported", next_turn)
         self.assertNotIn("CRITICAL", next_turn)
 
+    async def test_resolved_pool_warning(self):
+        await self.send("4K texture pool over budget")
+        reply = await self.send("the texture pool is not over budget, 16GB card")
+        self.assertIn("3840x2160", reply)
+        self.assertNotIn("Texture pool over budget", reply)
+
     async def test_session_boundaries_reset_and_unrecognized_input(self):
         await self.send("4K Path Tracer 24GB card very slow")
         self.assertIn("1920x1080", await self.send("noise", sender="other"))

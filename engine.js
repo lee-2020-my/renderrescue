@@ -290,7 +290,7 @@ parse_fields = function flx_parse_fields (text) {
     if (_pyfunc_truthy(search("\\b(?:not|no longer|no)\\s+crash(?:ing|es)?\\b", text))) {
         _pymeth_extend.call(denied, ["oom", "gpu_fault"]);
     }
-    if (_pyfunc_truthy(search("texture\\s+(?:streaming\\s+)?pool\\s+(?:is\\s+)?within budget", text))) {
+    if (_pyfunc_truthy(search(((POOL + "(?:within\\s+budget|(?:not|no longer)\\s+") + OVER_BUDGET) + ")", text))) {
         _pymeth_append.call(denied, "texture_pool");
     }
     found = _pymeth_copy.call(values);
