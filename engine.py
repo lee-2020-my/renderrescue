@@ -31,6 +31,8 @@ RESOLUTIONS = {
     "8k": [7680, 4320], "4k": [3840, 2160], "uhd": [3840, 2160],
     "1440p": [2560, 1440], "2k": [2560, 1440], "1080p": [1920, 1080], "720p": [1280, 720],
 }
+POOL = r"texture\s+(?:streaming\s+)?pool\s+(?:is\s+)?"
+OVER_BUDGET = r"over\s+(?:(?:by\s+)?\d+(?:\.\d+)?\s*[kmgt]?i?b\s+)?budget"
 SYMPTOMS = {
     "oom": r"\bout of (?:video )?(?:memory|vram)\b|\boom\b|显存爆|爆显存|显存不足|内存不足",
     "gpu_fault": r"dxgi_error_device_(?:hung|removed|reset)|gpu\s+crash(?:ed)?|d3d\s+device\s+removed|设备移除|设备挂起",
@@ -38,7 +40,7 @@ SYMPTOMS = {
     "washed_out": r"\b(?:washed[ -]?out|too bright|grey|gray|flat looking)\b|发灰|发白|灰蒙蒙",
     "slow": r"\b(?:slow|takes forever|hours per frame)\b|太慢|渲染慢",
     "flicker": r"\b(?:flicker(?:ing)?|shimmer(?:ing)?)\b|闪烁|抖动|闪屏",
-    "texture_pool": r"texture\s+(?:streaming\s+)?pool\s+(?:is\s+)?over\s+budget|纹理池超预算",
+    "texture_pool": POOL + OVER_BUDGET + "|纹理池超预算",
 }
 CASES = {
     "mrq_4k_oom": ["MRQ 4K OOM", "Runs out of graphics memory", "4K Lumen spatial 8 temporal 8, 8GB card, out of video memory"],

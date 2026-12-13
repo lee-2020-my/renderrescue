@@ -113,6 +113,8 @@ class AuditParserTests(unittest.TestCase):
             ("Not crashing now but noisy", ["noise"]),
             ("not out of video memory", []),
             ("Texture pool within budget", []),
+            ("TEXTURE POOL OVER 323 MiB BUDGET", ["texture_pool"]),
+            ("Texture streaming pool is over 1.5 GiB budget", ["texture_pool"]),
             ("Bloom washed out", ["washed_out"]),
             ("DXGI_ERROR_DEVICE_HUNG", ["gpu_fault"]),
             ("GPU crashed out of VRAM", ["oom", "gpu_fault"]),
