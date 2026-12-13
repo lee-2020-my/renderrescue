@@ -1,0 +1,48 @@
+"""Execute the actual offline JS bundle and compare complete JSON results."""
+import json
+import os
+import subprocess
+import unittest
+
+import build
+from engine import CASES, diagnose, run_case
+
+
+class BrowserParity(unittest.TestCase):
+    def test_current_generated_source(self):
+        self.assertEqual(build.browser_source(), (build.ROOT / "engine.js").read_text(encoding="utf-8"))
+
+    def test_full_diagnoses(self):
+        texts = [
+            "", "spatial 8 temporal 8, 12GB card, crashing out of VRAM",
+            "Not crashing now but noisy", "no noise, no OOM, Bloom looks fine",
+            "not out of video memory", "Texture pool within budget", "Bloom washed out",
+            "DXGI_ERROR_DEVICE_HUNG", "Texture pool over budget, noisy",
+            "OutputWidth=3840 OutputHeight=2160 TileCountX=2 TileCountY=2",
+            "4K 8GB card tiles=2x2", "8K tiles=2x3", "Path Tracer spp=16 noisy",
+            "4K 16 GB VRAM spatial 8 temporal 8 out of video memory",
+            "超时 闪烁 显存不足 纹理池超预算 空间采样：8 时间采样 8",
+            (build.ROOT / "examples/sample_log.txt").read_text(encoding="utf-8"),
+        ] + [case[2] for case in CASES.values()]
+        inputs = [[text, {}, {}] for text in texts]
+        expected = [diagnose(text=text) for text in texts]
+        for renderer in ["lumen", "deferred", "path_tracer"]:
+            for n in [1, 2, 3, 64]:
+                for memory in [6, 8, 12, 16]:
+                    args = ["4K spatial 8 temporal 8, 8GB card, out of VRAM",
+                            {"tile_count": n, "renderer": renderer, "scene_complexity": "high"},
+                            {"vram_available_gb": memory}]
+                    inputs.append(args)
+                    expected.append(run_case(*args))
+        output = subprocess.check_output(
+            [os.environ.get("NODE", "node"), "-e",
+             "const rr = require('./engine.js');"
+             "const inputs = JSON.parse(require('fs').readFileSync(0, 'utf8'));"
+             "console.log(JSON.stringify(inputs.map(args => rr.run_case(...args))));"],
+            input=json.dumps(inputs), cwd=build.ROOT, text=True,
+        )
+        actual = json.loads(output)
+        self.assertEqual(len(actual), len(expected))
+        for i, result in enumerate(actual):
+            with self.subTest(inputs=inputs[i]):
+                self.assertEqual(result, expected[i])
