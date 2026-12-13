@@ -35,7 +35,9 @@ POOL = r"texture\s+(?:streaming\s+)?pool\s+(?:is\s+)?"
 OVER_BUDGET = r"over\s+(?:(?:by\s+)?\d+(?:\.\d+)?\s*[kmgt]?i?b\s+)?budget"
 SYMPTOMS = {
     "oom": r"\bout of (?:video )?(?:memory|vram)\b|\boom\b|显存爆|爆显存|显存(?:不足|不够|耗尽|溢出)|内存不足",
-    "gpu_fault": r"dxgi_error_device_(?:hung|removed|reset)|\btdr\b|gpu\s*(?:crash(?:ed|es|ing)?|timed?\s*out|超时|挂起|崩溃)|d3d\s+device\s+removed|设备移除|设备挂起|显卡超时|驱动超时",
+    "gpu_fault": (r"dxgi_error_device_(?:hung|removed|reset)|\btdr\b|d3d\s+device\s+removed|"
+                  r"gpu\s*(?:crash(?:ed|es|ing)?|挂起|崩溃)|(?:gpu|display|graphics)\s*(?:driver\s*)?(?:timed?\s*out|超时)|"
+                  r"\bdriver\s+timed?\s*out|设备移除|设备挂起|显卡超时|驱动超时"),
     "crash": r"\bcrash(?:ed|es|ing)?\b|(?:渲染(?:时)?|引擎)?(?:崩溃|崩了|闪退)",
     "noise": r"\b(?:noise|noisy|fireflies|grainy)\b|噪点|噪波|噪声",
     "washed_out": r"\b(?:washed[ -]?out|too bright|grey|gray|flat looking)\b|发灰|发白|灰蒙蒙",
