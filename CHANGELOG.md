@@ -1,16 +1,12 @@
 # Changelog
 
-## v0.8 — 2026-12-13 (dual-model audit fixes)
+## v0.8 — 2026-12-13
 
-External dual-model re-audit scored v0.7 at 52/100 (up from 45) and found
-the web page, Python engine and hosted agent had drifted apart. Fixes:
-hosted agent source (`agent.py`) and Agentverse profile text with
-innovationlab + hackathon badges now live in this repo; one estimate
-model everywhere (only tile-local targets shrink with Tile Count squared,
-accumulation reserved full-frame, tile time overhead per tile); Tile
-Count is per side everywhere (TileCountX=2/TileCountY=2 parses as 2, not
-4); noise cases keep sample counts; an After estimate still over VRAM is
-marked critical and not offered as a fix.
+- Generate the offline browser engine from Python. Share presets, severity ordering, one per-side Tile Count and the same budget checks with chat. Block copying when the candidate still exceeds memory.
+- Parse card sizes, positive and negative symptoms, texture budget messages and device faults separately. Replay retains symptoms and manual settings without storing pasted logs.
+- Keep sample counts for noise tests, avoid duplicate Path Tracer overrides and separate color management from exposure and display checks.
+- Put the ASI:One and web demo actions first and compute the read-only example from the same preset.
+- Add hosted ACP source, session-scoped follow-ups, a single-file export, listing badges and browser/Python parity tests. Hosting is a separate deployment.
 
 ## v0.7 — 2026-12-13 (peer-feedback fix #2)
 

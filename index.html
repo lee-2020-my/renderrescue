@@ -1,34 +1,503 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>RenderRescue — UE5 Render Doctor</title>
-<style>
-:root{--bg:#0e1116;--card:#171c24;--line:#2a323f;--text:#e8edf4;--muted:#9aa7b8;--accent:#ffb454;--good:#4ade80;--bad:#f87171;--blue:#7dd3fc}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,sans-serif}.wrap{max-width:1000px;margin:auto;padding:24px 16px 72px}h1{font-size:2rem;margin:10px 0 4px}h1 span{color:var(--accent)}h2{margin:0 0 10px}.muted{color:var(--muted)}.badge{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:.78rem;color:var(--muted);margin:0 5px 5px 0}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin:16px 0}.grid,.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.preset{background:#11161d;color:var(--text);border:1px solid var(--line);border-radius:11px;padding:14px;text-align:left;cursor:pointer;font:inherit}.preset:hover,.preset:focus{border-color:var(--accent);outline:2px solid #ffb45433}.preset b,.preset span{display:block}.preset span{color:var(--muted);font-size:.86rem}label{display:block;color:var(--muted);font-size:.84rem;margin:10px 0 4px}input,select,textarea{width:100%;background:#0b0e13;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:9px;font:inherit}textarea{min-height:120px;font-family:monospace;font-size:.84rem}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}.primary,.secondary,.danger{border-radius:9px;padding:11px 18px;font-weight:700;cursor:pointer;font:inherit}.primary{background:var(--accent);color:#1a1206;border:0}.secondary{background:transparent;color:var(--accent);border:1px solid var(--accent)}.danger{background:transparent;color:var(--bad);border:1px solid var(--bad)}button:focus{outline:2px solid var(--blue);outline-offset:2px}.notice{padding:9px 12px;border-left:3px solid var(--blue);background:#0b0e13;border-radius:0 8px 8px 0}.compare{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center}.stat{background:#0b0e13;border:1px solid var(--line);border-radius:10px;padding:13px;text-align:center}.big{font-size:1.5rem;font-weight:800}.lbl{display:block;color:var(--muted);font-size:.76rem;text-transform:uppercase}.arrow{color:var(--accent);font-size:1.5rem}.issue{border-left:4px solid #fbbf24;padding:9px 12px;margin:10px 0;background:#0b0e13}.issue.critical{border-color:var(--bad)}.issue.low{border-color:var(--good)}.sev{font-size:.72rem;font-weight:800;text-transform:uppercase}pre{white-space:pre-wrap;overflow:auto;background:#0b0e13;border:1px solid var(--line);border-radius:8px;padding:13px;font-size:.84rem}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-size:.78rem;text-transform:uppercase}.history-item{display:flex;justify-content:space-between;padding:11px 0;border-bottom:1px solid var(--line)}.history-item small{display:block;color:var(--muted)}#result,#history-empty{display:none}.roadmap{margin-top:36px}@media(max-width:600px){.compare{grid-template-columns:1fr}.arrow{text-align:center;transform:rotate(90deg)}}
-</style></head><body><main class="wrap">
-<div><span class="badge">Merry Shipmas build</span><span class="badge">No login · runs in your browser</span><span class="badge">ASI:One agent live</span></div><h1>Render<span>Rescue</span></h1><p class="muted">Diagnose slow, noisy, grey, or out-of-VRAM UE5 renders. History stays in this browser.</p>
-<section><h2>One-click failure cases</h2><div class="grid" id="presets"></div></section>
-<section class="card"><h2>Example diagnosis (read-only)</h2><p class="muted">What a result looks like, before you run anything. Example: 4K Lumen, Spatial 8 / Temporal 8, Tile Count 1, 12 GB card, crashing out of VRAM. Numbers are estimates.</p><div class="compare"><div class="stat"><span class="lbl">Estimated before</span><span class="big">95.6s · 11.0GB</span><span class="muted">per frame · estimate</span></div><div class="arrow">→</div><div class="stat"><span class="lbl">Estimated after</span><span class="big">13.0s · 7.4GB</span><span class="muted">per frame · estimate</span></div></div><p class="notice">Plain language: a 10s shot at 24fps = 240 frames. About 6.4 hours before → 0.9 hours after (estimates).</p><div class="issue critical"><span class="sev">critical</span><br><b>Peak VRAM pressure (OOM risk)</b><br>Spatial 8 × Temporal 8 at 4K multiplies accumulation buffers; scene/texture memory on top can push a 12 GB card over.<br><span class="muted">Suggested next step: Spatial 8 → 2, Temporal 8 → 4, MRQ Tile Count 1 → 2 per side (2×2 = 4 tiles).</span></div><pre>; MRQ steps (menu settings, not CVars):
-; Movie Render Queue &gt; High Resolution &gt; Tile Count = 2 (per side; 2x2 = 4 tiles)
-; Movie Render Queue &gt; Anti-Aliasing &gt; Spatial Sample Count = 2, Temporal Sample Count = 4</pre><p class="muted">Full method, limits, and source: <a href="https://github.com/lee-2020-my/renderrescue#readme" target="_blank" rel="noopener">GitHub README</a>.</p></section>
-<section class="card"><h2>Diagnose your render</h2><p class="muted">Paste a UE5 log or MRQ config. Parsed fields are reported separately from defaults. Manual edits are preserved when you re-diagnose.</p><label for="log">UE5 log / MRQ config (optional)</label><textarea id="log" placeholder="8K ResolutionX=7680 ResolutionY=4320 spp=8 TileCountX=2 TileCountY=2 Lumen noise"></textarea><div class="row"><div><label for="width">Width</label><input id="width" type="number" value="3840"></div><div><label for="height">Height</label><input id="height" type="number" value="2160"></div><div><label for="spatial">Spatial samples</label><input id="spatial" type="number" value="8" min="1"></div><div><label for="temporal">Temporal samples</label><input id="temporal" type="number" value="8" min="1"></div><div><label for="tiles">MRQ Tile Count (per side; 2 = 2×2 = 4 tiles)</label><input id="tiles" type="number" value="1" min="1"></div><div><label for="renderer">Renderer</label><select id="renderer"><option value="lumen">Lumen</option><option value="path_tracer">Path Tracer</option></select></div><div><label for="vram">Available VRAM (GB)</label><input id="vram" type="number" value="12" min="1"></div><div><label for="gpu">GPU tier</label><select id="gpu"><option value="entry">Entry · slower</option><option value="balanced" selected>Balanced</option><option value="high_end">High-end · faster</option></select></div></div><div class="actions"><button class="primary" id="run">Diagnose my render</button><button class="secondary" id="clear-form" type="button">Reset form</button></div><p id="parse-note" class="muted" aria-live="polite"></p></section>
-<section id="result" class="card" aria-live="polite"><h2>Diagnosis</h2><div id="summary"></div><div class="compare"><div class="stat"><span class="lbl">Estimated before</span><span class="big" id="before"></span><span class="muted">per frame · estimate</span></div><div class="arrow">→</div><div class="stat"><span class="lbl">Estimated after</span><span class="big" id="after"></span><span class="muted">per frame · estimate</span></div></div><p id="shot" class="notice"></p><h3>Before / after parameters</h3><div class="table-wrap"><table><thead><tr><th>Parameter</th><th>Before</th><th>After</th><th>Why</th></tr></thead><tbody id="params"></tbody></table></div><h3>Ranked findings</h3><div id="issues"></div><h3>Copy-paste CVar block</h3><pre id="cvars"></pre><button class="secondary" id="copy" type="button">Copy CVar block</button></section>
-<section class="card"><h2>Local diagnosis history</h2><p class="muted">Up to five recent runs are saved in localStorage. Nothing is uploaded.</p><div id="history-empty">No runs yet. Your next diagnosis will appear here.</div><div id="history"></div><div class="actions"><button class="danger" id="clear-history" type="button">Clear local history</button></div></section>
-<section class="card"><h2>Hire the agent version</h2><p>RenderRescue also lives on ASI:One as a hireable agent. Describe your render problem in chat — it asks follow-ups, remembers your settings, and returns the same ranked diagnosis with a copy-paste fix block.</p><p><a class="primary" style="display:inline-block;text-decoration:none" href="https://asi1.ai/ai/agent1qtx7h8yf2qg8nmcwge8h5ddyqrt00aqehahx7u7msfczhgkwg9kwwsjx4m7" target="_blank" rel="noopener">Chat with RenderRescue on ASI:One</a></p><p class="muted">Try: “My 4K UE5 render keeps crashing out of VRAM, spatial 8 temporal 8, 12GB card, Lumen” — then follow up with “Not crashing now but noisy”.</p><p class="muted">Estimates are heuristic planning aids, not render guarantees.</p></section></main>
-<script>
-const $=id=>document.getElementById(id), defaults={width:3840,height:2160,spatial:8,temporal:8,tiles:1,renderer:'lumen',vram:12,gpu:'balanced'};
-const PRESETS=[['MRQ 4K OOM','Crashes out of VRAM at 4K',{...defaults,vram:8},'Out of video memory trying to allocate a rendering resource. 4K Lumen spatial 8 temporal 8, render crashed'],['Lumen noise','Fireflies and temporal instability',{...defaults,width:2560,height:1440,spatial:4,temporal:8,vram:16},'Lumen interior noise fireflies flicker'],['Path Tracer marathon','Quality is high, frame time is brutal',{...defaults,renderer:'path_tracer',spatial:16,temporal:4,vram:24},'Path Tracer render takes forever, too slow'],['Washed-out output','Grey / flat color pipeline mismatch',{...defaults,width:1920,height:1080,spatial:4,temporal:4,vram:16},'Output looks washed out grey flat, EXR looks wrong in comp']];
-function fill(s,log=''){for(const [k,v] of Object.entries(s))$(k).value=v;$('log').value=log}
-PRESETS.forEach(([label,hint,s,log])=>{const b=document.createElement('button');b.className='preset';b.innerHTML=`<b>${label}</b><span>${hint}</span>`;b.onclick=()=>{fill(s,log);$('run').click()};$('presets').appendChild(b)});
-function number(id){return Math.max(1,Number($(id).value)||defaults[id])}
-function parse(text){const found={},set=(k,v)=>{if(v!==null&&!Number.isNaN(v))found[k]=v},t=text,low=text.toLowerCase();let m;
-if(m=t.match(/(\d{3,5})\s*[x×]\s*(\d{3,5})/))set('width',+m[1]),set('height',+m[2]);else{for(const [key,v] of Object.entries({'8k':[7680,4320],'4k':[3840,2160],'uhd':[3840,2160],'2k':[2560,1440],'1440p':[2560,1440],'1080p':[1920,1080],'720p':[1280,720]}))if(new RegExp('(^|[^\\w])'+key+'([^\\w]|$)','i').test(t)){set('width',v[0]);set('height',v[1]);break}}
-if(m=t.match(/resolutionx\s*[:=]\s*(\d+)/i))set('width',+m[1]);if(m=t.match(/resolutiony\s*[:=]\s*(\d+)/i))set('height',+m[1]);
-if(m=t.match(/spatial(?:samplecount|\s+samples?)?\s*[:=]?\s*(\d+)/i))set('spatial',+m[1]);else if(m=t.match(/(?:samplesperpixel|\bspp)\s*[:=]?\s*(\d+)/i))set('spatial',+m[1]);if(m=t.match(/temporal(?:samplecount|\s+samples?)?\s*[:=]?\s*(\d+)/i))set('temporal',+m[1]);
-const tx=t.match(/tilecountx\s*[:=]?\s*(\d+)/i),ty=t.match(/tilecounty\s*[:=]?\s*(\d+)/i);if(tx&&ty&&tx[1]===ty[1])set('tiles',+tx[1]);else if(m=t.match(/(?:tiles?|tilecount)\s*[:=]?\s*(\d+)/i))set('tiles',+m[1]);
-if(/path\s*tracer|pathtracer|路径追踪/i.test(t))found.renderer='path_tracer';else if(/lumen|勒门/i.test(t))found.renderer='lumen';m=t.match(/(?:vram|显存)\s*[:=]?\s*(\d+(?:\.\d+)?)\s*(?:gb|gib)?|([\d.]+)\s*(?:gb|gib)\s*(?:vram|显存)/i);if(m)set('vram',+(m[1]||m[2]));return found}
-function read(){const parsed=parse($('log').value),s={width:number('width'),height:number('height'),spatial:number('spatial'),temporal:number('temporal'),tiles:number('tiles'),renderer:$('renderer').value,vram:number('vram'),gpu:$('gpu').value};if($('log').value.trim()){for(const [k,v] of Object.entries(parsed))s[k]=v;const names={width:'resolution',height:'resolution',spatial:'spatial samples',temporal:'temporal samples',tiles:'tile count',renderer:'renderer',vram:'VRAM'};$('parse-note').textContent=`Parsed from text: ${Object.keys(parsed).map(k=>names[k]||k).join(', ')||'none'}. Defaulted/manual: ${['width','height','spatial','temporal','tiles','renderer','vram'].filter(k=>!(k in parsed)).map(k=>names[k]||k).join(', ')||'none'}. Manual form values were not overwritten.`}else $('parse-note').textContent='No pasted text: all values came from the form.';return s}
-function estimate(s){const mp=s.width*s.height/1e6,samples=s.spatial*s.temporal,tile=Math.max(1,s.tiles),gpu={entry:1.35,balanced:1,high_end:.72}[s.gpu]||1,rate={deferred:.08,lumen:.18,path_tracer:.55}[s.renderer]||.18,mult={deferred:1,lumen:1.25,path_tracer:1.6}[s.renderer]||1.25,sec=+(mp*samples*rate*(1+.03*(tile*tile-1))*gpu).toFixed(1),vram=+((4.5+.35*mp/(tile*tile)+.06*mp*Math.sqrt(s.spatial))*mult).toFixed(1);return{sec,vram}}
-function diagnose(s){const before=estimate(s),washedOnly=/washed|grey|gray|发灰|发白|ocio|exposure|tonemapper/i.test($('log').value)&&!/out of memory|oom|noise|噪点|too slow|太慢/i.test($('log').value),after=washedOnly?{...s}:{...s,spatial:Math.min(s.spatial,2),temporal:Math.max(Math.min(s.temporal,4),/noise|噪点/i.test($('log').value)?4:1),tiles:Math.max(s.tiles,2)},aft=estimate(after),t=$('log').value,low=t.toLowerCase(),issues=[];const crashReported=/out of (?:video )?memory|crashing out of vram|out of vram|\boom\b|dxgi_error_device|gpu crashed|d3d device removed|显存不足|爆显存/i.test(t.replace(/\b(?:no|not|without)\s+(?:noise|oom|crash\w*)\b/gi,''));if(s.vram<before.vram)issues.push(['critical','Peak VRAM over budget (OOM risk)',`Estimated peak ${before.vram} GB vs ${s.vram} GB available.`,'Use MRQ > High Resolution tiles; 2 means a 2×2 grid (4 tiles), and cut spatial samples.']);else if(crashReported)issues.push(['medium','Estimate fits VRAM, but a crash was reported',`Estimated peak ${before.vram} GB fits in ${s.vram} GB with ~${(s.vram-before.vram).toFixed(1)} GB headroom, yet a crash was reported — scene/texture memory this estimate does not model is the usual gap.`,'Check texture pool and streaming memory on one frame; keep a safety margin.']);if(/washed|grey|gray|发灰|发白|ocio|exposure|tonemapper/i.test(low))issues.push(['medium','Washed-out output is a color pipeline issue','Check OCIO/output color space, tonemapper, exposure, and output encoding.','Do not use r.Tonemapper.Sharpen as a color fix.']);if(/noise|firefl|噪点|噪声|闪烁|flicker/i.test(t)&&s.renderer==='lumen')issues.push(['medium','Lumen noise / flicker','Temporal history and scene lighting can destabilize samples.','Tune Lumen history and denoising before increasing every sample axis.']);if(s.renderer==='path_tracer'||/path tracer|路径追踪/i.test(t))issues.push(['medium','Path Tracer cost','Path tracing multiplies per-frame work quickly.','Reduce samples for previews; validate final settings at delivery size.']);if(/texture pool.*over budget|纹理池超预算/i.test(t))issues.push(['high','Texture pool over budget','Texture streaming exceeds its budget.','Reduce texture pressure or increase the pool only when VRAM allows.']);if(!issues.length)issues.push(['low','No dominant failure signal','The settings are within this heuristic model’s basic limits.','Validate a short test render.']);if(aft.vram>s.vram)issues.unshift(['critical','After settings still over VRAM budget',`Even after the suggested cuts the estimate is ${aft.vram} GB vs ${s.vram} GB available.`,'Cut resolution or samples further, or raise Tile Count per side; do not start the full sequence yet.']);let c=['; MRQ steps (menu settings, not CVars):','; Movie Render Queue > High Resolution > Tile Count = '+after.tiles+' (per side; '+after.tiles+'x'+after.tiles+' = '+(after.tiles*after.tiles)+' tiles)','; Movie Render Queue > Anti-Aliasing > Spatial Sample Count = '+after.spatial+', Temporal Sample Count = '+after.temporal,'; Verified CVars (check in your UE version):'];if(/noise|噪点|噪声/i.test(t)&&s.renderer==='lumen')c.push('r.Lumen.ScreenProbeGather.Temporal.MaxFramesAccumulated 16');if(s.renderer==='path_tracer')c.push('r.PathTracing.SamplesPerPixel '+Math.min(s.spatial,4)+'\nr.PathTracing.MaxBounces 8');return{before,aft,after,issues,cvars:c.join('\n')}}
-function render(s,d){$('result').style.display='block';$('before').textContent=`${d.before.sec}s · ${d.before.vram}GB`;$('after').textContent=`${d.aft.sec}s · ${d.aft.vram}GB`;const frames=240,oh=(d.before.sec*frames/3600).toFixed(1),ah=(d.aft.sec*frames/3600).toFixed(1);$('shot').textContent=`Plain language: 10s at 24fps = ${frames} frames. At this GPU tier: ${oh} hours before → ${ah} hours after (estimates).`;$('params').innerHTML=[['Spatial samples',s.spatial,d.after.spatial,'Sample reduction'],['Temporal samples',s.temporal,d.after.temporal,'Shorter accumulation'],['MRQ Tile Count (per side)',s.tiles,d.after.tiles,'2 = 2×2 = 4 tiles total'],['GPU tier',s.gpu,d.after.gpu,'Affects time estimate']].map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('');$('issues').innerHTML=d.issues.map(i=>`<div class="issue ${i[0]}"><span class="sev">${i[0]}</span><br><b>${i[1]}</b><br>${i[2]}<br><span class="muted">Suggested next step: ${i[3]}</span></div>`).join('');$('cvars').textContent=d.cvars;$('result').scrollIntoView({behavior:'smooth',block:'start'})}
-function save(s,d){let h=JSON.parse(localStorage.getItem('renderrescue-history')||'[]');h.unshift({at:new Date().toLocaleString(),settings:s,summary:`${d.issues[0][1]} · ${d.before.sec}s → ${d.aft.sec}s`});localStorage.setItem('renderrescue-history',JSON.stringify(h.slice(0,5)));drawHistory()}
-function drawHistory(){const h=JSON.parse(localStorage.getItem('renderrescue-history')||'[]');$('history-empty').style.display=h.length?'none':'block';$('history').innerHTML=h.map((x,i)=>`<div class="history-item"><div><b>${x.summary}</b><small>${x.at} · ${x.settings.width}×${x.settings.height} · ${x.settings.renderer}</small></div><button class="secondary" data-replay="${i}">Replay</button></div>`).join('');document.querySelectorAll('[data-replay]').forEach(b=>b.onclick=()=>{fill(h[+b.dataset.replay].settings);$('run').click()})}
-$('run').onclick=()=>{const s=read(),d=diagnose(s);render(s,d);save(s,d)};$('clear-form').onclick=()=>fill(defaults);$('clear-history').onclick=()=>{localStorage.removeItem('renderrescue-history');drawHistory()};$('copy').onclick=()=>navigator.clipboard?.writeText($('cvars').textContent);drawHistory();
-</script></body></html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>RenderRescue — UE5 Render Doctor</title>
+    <style>
+      :root {
+        --bg: #0e1116;
+        --card: #171c24;
+        --line: #2a323f;
+        --text: #e8edf4;
+        --muted: #9aa7b8;
+        --accent: #ffb454;
+        --good: #4ade80;
+        --bad: #f87171;
+        --blue: #7dd3fc;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          15px/1.5 system-ui,
+          sans-serif;
+      }
+      .wrap {
+        max-width: 1000px;
+        margin: auto;
+        padding: 24px 16px 72px;
+      }
+      h1 {
+        font-size: 2rem;
+        margin: 10px 0 4px;
+      }
+      h1 span {
+        color: var(--accent);
+      }
+      h2 {
+        margin: 0 0 10px;
+      }
+      .muted {
+        color: var(--muted);
+      }
+      .badge {
+        display: inline-block;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 3px 10px;
+        font-size: 0.78rem;
+        color: var(--muted);
+        margin: 0 5px 5px 0;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 18px;
+        margin: 16px 0;
+      }
+      .grid,
+      .row {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 12px;
+      }
+      .preset {
+        background: #11161d;
+        color: var(--text);
+        border: 1px solid var(--line);
+        border-radius: 11px;
+        padding: 14px;
+        text-align: left;
+        cursor: pointer;
+        font: inherit;
+      }
+      .preset:hover,
+      .preset:focus {
+        border-color: var(--accent);
+        outline: 2px solid #ffb45433;
+      }
+      .preset b,
+      .preset span {
+        display: block;
+      }
+      .preset span {
+        color: var(--muted);
+        font-size: 0.86rem;
+      }
+      label {
+        display: block;
+        color: var(--muted);
+        font-size: 0.84rem;
+        margin: 10px 0 4px;
+      }
+      input,
+      select,
+      textarea {
+        width: 100%;
+        background: #0b0e13;
+        color: var(--text);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 9px;
+        font: inherit;
+      }
+      textarea {
+        min-height: 120px;
+        font-family: monospace;
+        font-size: 0.84rem;
+      }
+      .actions {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-top: 16px;
+      }
+      .primary,
+      .secondary,
+      .danger {
+        border-radius: 9px;
+        padding: 11px 18px;
+        cursor: pointer;
+        font: inherit;
+        font-weight: 650;
+      }
+      .primary {
+        background: var(--accent);
+        color: #1a1206;
+        border: 0;
+      }
+      .secondary {
+        background: transparent;
+        color: var(--accent);
+        border: 1px solid var(--accent);
+      }
+      .danger {
+        background: transparent;
+        color: var(--bad);
+        border: 1px solid var(--bad);
+      }
+      button:focus {
+        outline: 2px solid var(--blue);
+        outline-offset: 2px;
+      }
+      .notice {
+        padding: 9px 12px;
+        border-left: 3px solid var(--blue);
+        background: #0b0e13;
+        border-radius: 0 8px 8px 0;
+      }
+      .compare {
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        gap: 10px;
+        align-items: center;
+      }
+      .stat {
+        background: #0b0e13;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 13px;
+        text-align: center;
+      }
+      .big {
+        font-size: clamp(1rem, 2.2vw, 1.4rem);
+        font-weight: 750;
+      }
+      .lbl {
+        display: block;
+        color: var(--muted);
+        font-size: 0.76rem;
+        text-transform: uppercase;
+      }
+      .arrow {
+        color: var(--accent);
+        font-size: 1.5rem;
+      }
+      .issue {
+        border-left: 4px solid #fbbf24;
+        padding: 9px 12px;
+        margin: 10px 0;
+        background: #0b0e13;
+      }
+      .issue.critical {
+        border-color: var(--bad);
+      }
+      .issue.low {
+        border-color: var(--good);
+      }
+      .sev {
+        font-size: 0.72rem;
+        font-weight: 800;
+        text-transform: uppercase;
+      }
+      pre {
+        white-space: pre-wrap;
+        overflow: auto;
+        background: #0b0e13;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 13px;
+        font-size: 0.84rem;
+      }
+      .table-wrap {
+        overflow: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 9px;
+        border-bottom: 1px solid var(--line);
+      }
+      th {
+        color: var(--muted);
+        font-size: 0.78rem;
+        text-transform: uppercase;
+      }
+      .history-item {
+        display: flex;
+        justify-content: space-between;
+        padding: 11px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .history-item small {
+        display: block;
+        color: var(--muted);
+      }
+      @media (max-width: 600px) {
+        .compare {
+          grid-template-columns: 1fr;
+        }
+        .arrow {
+          text-align: center;
+          transform: rotate(90deg);
+        }
+      }
+      a {
+        color: var(--blue);
+      }
+      .actions a {
+        text-decoration: none;
+      }
+      .actions {
+        align-items: center;
+      }
+      .primary:hover,
+      .secondary:hover {
+        filter: brightness(1.18);
+        box-shadow: 0 0 0 2px var(--accent);
+      }
+      header {
+        margin-bottom: 26px;
+      }
+      header p {
+        font-size: 1.1rem;
+        margin: 4px 0;
+        max-width: 750px;
+      }
+      header small {
+        color: var(--muted);
+        font-size: 0.8rem;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+      }
+      #example p {
+        margin: 5px 0;
+      }
+      #example {
+        border-left: 4px solid var(--accent);
+      }
+      #presets .preset {
+        padding: 15px;
+        line-height: 1.6;
+      }
+      #result {
+        scroll-margin: 12px;
+      }
+      #summary {
+        font-weight: 650;
+        margin-bottom: 12px;
+      }
+      .critical,
+      .high {
+        color: var(--bad);
+      }
+      .issue.high {
+        border-color: var(--bad);
+      }
+      .issue p {
+        color: var(--text);
+        margin: 4px 0;
+      }
+      .issue b {
+        display: block;
+      }
+      .history-item {
+        gap: 10px;
+        align-items: center;
+      }
+      .muted,
+      small {
+        overflow-wrap: anywhere;
+      }
+      @media (max-width: 500px) {
+        .actions a,
+        header button {
+          flex: auto;
+          text-align: center;
+        }
+        .grid {
+          grid-template-columns: 1fr 1fr;
+        }
+        .card {
+          padding: 14px;
+        }
+      }
+    </style>
+    <script defer src="engine.js"></script>
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <main class="wrap">
+      <header>
+        <small
+          >Unreal Engine 5 · Render doctor · <span id="version"></span
+        ></small>
+        <h1>Render<span>Rescue</span></h1>
+        <p>
+          Spot memory crashes and image problems before an overnight render.
+          Turn a UE5 log into a ranked checklist and a one-frame test plan.
+        </p>
+        <div class="actions">
+          <a
+            class="primary"
+            href="https://asi1.ai/ai/agent1qtx7h8yf2qg8nmcwge8h5ddyqrt00aqehahx7u7msfczhgkwg9kwwsjx4m7"
+            target="_blank"
+            rel="noopener"
+            >Hire on ASI:One</a
+          >
+          <button class="secondary" id="demo">Try 1-Click Web Demo</button>
+          <a
+            href="https://github.com/lee-2020-my/renderrescue#readme"
+            target="_blank"
+            rel="noopener"
+            >GitHub README</a
+          >
+        </div>
+      </header>
+      <noscript
+        >This offline demo needs JavaScript to diagnose settings.</noscript
+      >
+      <section>
+        <h2>One-click failure cases</h2>
+        <div class="grid" id="presets"></div>
+      </section>
+      <section class="card" id="example">
+        <strong>Example diagnosis · read-only</strong>
+        <p id="example-settings" class="muted"></p>
+        <p id="example-estimate"></p>
+        <p id="example-verdict"></p>
+      </section>
+      <section class="card">
+        <h2>Diagnose your render</h2>
+        <p class="muted">
+          Paste a log to fill the form, then adjust any field. Runs locally, no
+          login or upload. History saves settings and symptom categories, not
+          raw logs.
+        </p>
+        <label for="log">UE5 log / MRQ config (optional)</label
+        ><textarea
+          id="log"
+          placeholder="8K ResolutionX=7680 ResolutionY=4320 spp=8 TileCountX=2 TileCountY=2 Lumen noise"
+        ></textarea>
+        <div class="row">
+          <div>
+            <label for="width">Width</label
+            ><input id="width" type="number" min="320" max="16384" />
+          </div>
+          <div>
+            <label for="height">Height</label
+            ><input id="height" type="number" min="240" max="16384" />
+          </div>
+          <div>
+            <label for="spatial">Spatial samples</label
+            ><input id="spatial" type="number" min="1" max="256" />
+          </div>
+          <div>
+            <label for="temporal">Temporal samples</label
+            ><input id="temporal" type="number" min="1" max="256" />
+          </div>
+          <div>
+            <label for="tiles"
+              >MRQ Tile Count (per side; 2 = 2×2 = 4 tiles)</label
+            ><input id="tiles" type="number" min="1" max="64" />
+          </div>
+          <div>
+            <label for="renderer">Renderer</label
+            ><select id="renderer">
+              <option value="lumen">Lumen</option>
+              <option value="deferred">Deferred</option>
+              <option value="path_tracer">Path Tracer</option>
+            </select>
+          </div>
+          <div>
+            <label for="vram">Available VRAM (GB)</label
+            ><input id="vram" type="number" min="1" step="any" />
+          </div>
+          <div>
+            <label for="complexity">Scene complexity</label
+            ><select id="complexity">
+              <option value="low">Low</option>
+              <option value="medium">Medium</option>
+              <option value="high">High</option>
+            </select>
+          </div>
+          <div>
+            <label for="gpu">GPU tier</label
+            ><select id="gpu">
+              <option value="entry">Entry · slower</option>
+              <option value="balanced" selected>Balanced</option>
+              <option value="high_end">High-end · faster</option>
+            </select>
+          </div>
+        </div>
+        <div class="actions">
+          <button class="primary" id="run">Diagnose my render</button
+          ><button class="secondary" id="clear-form" type="button">
+            Reset form
+          </button>
+        </div>
+        <p id="parse-note" class="muted" aria-live="polite"></p>
+      </section>
+      <section id="result" hidden class="card" aria-live="polite">
+        <h2>Diagnosis</h2>
+        <div id="summary"></div>
+        <div class="compare">
+          <div class="stat">
+            <span class="lbl">Estimated before</span
+            ><span class="big" id="before"></span
+            ><span class="muted">per frame · estimate</span>
+          </div>
+          <div class="arrow">→</div>
+          <div class="stat">
+            <span class="lbl">Estimated after</span
+            ><span class="big" id="after"></span
+            ><span class="muted">per frame · estimate</span>
+          </div>
+        </div>
+        <p id="shot" class="notice"></p>
+        <h3>Before / after parameters</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Parameter</th>
+                <th>Before</th>
+                <th>After</th>
+                <th>Why</th>
+              </tr>
+            </thead>
+            <tbody id="params"></tbody>
+          </table>
+        </div>
+        <h3>Ranked findings</h3>
+        <div id="issues"></div>
+        <h3>Test checklist &amp; optional console variables</h3>
+        <pre id="cvars"></pre>
+        <button class="secondary" id="copy" type="button">
+          Copy test checklist
+        </button>
+        <span id="copied" role="status"></span>
+      </section>
+      <section class="card">
+        <h2>Local diagnosis history</h2>
+        <p class="muted" id="history-note">
+          The last five runs stay in this browser. Replay restores settings and
+          symptoms, not private log text.
+        </p>
+        <div id="history-empty">
+          No runs yet. Your next diagnosis will appear here.
+        </div>
+        <div id="history"></div>
+        <div class="actions">
+          <button class="danger" id="clear-history" type="button">
+            Clear local history
+          </button>
+        </div>
+      </section>
+      <p class="muted">
+        Estimates are not benchmarks. Confirm any console variable in your UE
+        version and compare test frames before a full render.
+      </p>
+    </main>
+  </body>
+</html>
