@@ -83,7 +83,7 @@ def parse_fields(text):
     # Extract tile grids separately so neither "tiles 2x2" nor "2x2 tiles"
     # can replace the shot dimensions. Between two pairs prefer the smaller grid.
     axes = r"\b(\d{1,3})\s*[x×]\s*(\d{1,3})\b"
-    grid_pattern = r"\b(?:tiles?|tile\s*count)\s*[=:]?\s*" + axes
+    grid_pattern = r"\b(?:tiles?|tile\s*count)\s*[=:：]?\s*" + axes
     reverse_pattern = axes + r"[ \t]*tiles?\b(?!\s*(?:count|[:=：]|\d+\b(?!\s*[x×])))"
     grid = search(grid_pattern, dimensions)
     reverse = search(reverse_pattern, dimensions)

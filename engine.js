@@ -225,7 +225,7 @@ parse_fields = function flx_parse_fields (text) {
     dimensions = remove((group + "\\s*[:=\uff1a]?\\s*") + pair, text);
     dimensions = remove(((pair + "[ \\t]*") + group) + "(?![ \\t]*(?:count|per\\s*pixel|[:=\uff1a\\d]))", dimensions);
     axes = "\\b(\\d{1,3})\\s*[x\u00d7]\\s*(\\d{1,3})\\b";
-    grid_pattern = "\\b(?:tiles?|tile\\s*count)\\s*[=:]?\\s*" + axes;
+    grid_pattern = "\\b(?:tiles?|tile\\s*count)\\s*[=:\uff1a]?\\s*" + axes;
     reverse_pattern = axes + "[ \\t]*tiles?\\b(?!\\s*(?:count|[:=\uff1a]|\\d+\\b(?!\\s*[x\u00d7])))";
     grid = search(grid_pattern, dimensions);
     reverse = search(reverse_pattern, dimensions);

@@ -190,6 +190,8 @@ class AuditParserTests(unittest.TestCase):
         self.assertEqual(diagnose(text="spatial 8x4\nTiles 16x16")["settings"]["tile_count"], 16)
 
     def test_square_tile_aliases(self):
+        small = diagnose(text="tiles：2x2 Resolution 64x64")["settings"]
+        self.assertEqual((small["width"], small["height"], small["tile_count"]), (64, 64, 2))
         for suffix in ["TileCountX=2 TileCountY=2", "tiles=2x2", "Tile Count = 2", "tiles 2×2"]:
             result = diagnose(text="3840x2160 " + suffix)
             self.assertEqual(result["settings"]["tile_count"], 2)
