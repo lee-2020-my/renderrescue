@@ -163,7 +163,7 @@ function diagnose(save = true) {
       warnings: source.warnings,
       preset: Object.keys(CASES).find((key) => CASES[key][2] === text),
     };
-    runs = [item, ...runs].slice(0, 5);
+    runs = [item, ...readHistory()].slice(0, 5);
     persist();
   }
 }
@@ -228,13 +228,23 @@ function persist() {
   drawHistory();
 }
 
-let runs = [];
-try {
-  const saved = JSON.parse(localStorage.getItem(historyKey));
-  if (Array.isArray(saved)) runs = saved.slice(0, 5);
-} catch {
-  // Storage may be blocked; diagnosis still works in memory.
+function readHistory() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(historyKey));
+    return Array.isArray(saved) ? saved.slice(0, 5) : [];
+  } catch {
+    return runs;
+  }
 }
+
+let runs = [];
+runs = readHistory();
+window.addEventListener("storage", (event) => {
+  if (event.key === historyKey || event.key === null) {
+    runs = readHistory();
+    drawHistory();
+  }
+});
 drawHistory();
 
 $("clear-history").onclick = () => {
