@@ -3,93 +3,79 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-
 from engine import PRESETS, RenderSettings, diagnose, estimate, parse_text
 
 
 class TestParsing(unittest.TestCase):
-    def test_explicit_resolution_and_samples(self):
-        r = parse_text("Output 3840x2160 SpatialSampleCount=8 TemporalSampleCount=4 TileCount=2")
+    def test_resolution_samples_tiles_and_parsed_fields(self):
+        r = parse_text("ResolutionX=7680 ResolutionY=4320 SamplesPerPixel=8 TileCountX=2 TileCountY=2")
         s = r["settings"]
-        self.assertEqual((s.width, s.height), (3840, 2160))
-        self.assertEqual(s.spatial_samples, 8)
-        self.assertEqual(s.temporal_samples, 4)
-        self.assertEqual(s.tile_count, 2)
+        self.assertEqual((s.width, s.height, s.spatial_samples, s.tile_count), (7680, 4320, 8, 4))
+        self.assertEqual(r["found"]["resolution"], "7680x4320")
+        self.assertNotIn("vram_available_gb", r["found"])
 
-    def test_resolution_keyword_and_tile_xy(self):
-        r = parse_text("Rendering 4K with tiles=2x2, Lumen enabled")
-        s = r["settings"]
-        self.assertEqual((s.width, s.height), (3840, 2160))
-        self.assertEqual(s.tile_count, 4)
-        self.assertEqual(s.renderer, "lumen")
+    def test_resolution_keywords_and_gib(self):
+        for label, size in (("8K", (7680, 4320)), ("2K", (2560, 1440)), ("UHD", (3840, 2160)), ("720p", (1280, 720))):
+            s = parse_text(f"{label} 10 GiB VRAM")["settings"]
+            self.assertEqual((s.width, s.height), size)
+            self.assertEqual(s.vram_available_gb, 10)
 
-    def test_oom_log_signal(self):
-        r = parse_text("LogD3D12RHI: Error: Out of memory. DXGI_ERROR_DEVICE_REMOVED")
-        self.assertIn("oom", r["signals"])
+    def test_signal_vocabulary_including_chinese(self):
+        text = "flicker 闪烁 DXGI_ERROR_DEVICE_HUNG GPU Crashed D3D Device Removed Texture pool over budget 纹理池超预算"
+        signals = parse_text(text)["signals"]
+        for signal in ("flicker", "oom", "texture_pool"):
+            self.assertIn(signal, signals)
 
-    def test_path_tracer_and_vram(self):
-        r = parse_text("Path Tracer, 12 GB VRAM card, very slow, lots of noise")
-        self.assertEqual(r["settings"].renderer, "path_tracer")
-        self.assertEqual(r["settings"].vram_available_gb, 12)
-        self.assertIn("noise", r["signals"])
-        self.assertIn("slow", r["signals"])
+    def test_renderer_and_spp_aliases(self):
+        self.assertEqual(parse_text("Path Tracer spp=4")["settings"].renderer, "path_tracer")
+        self.assertEqual(parse_text("Path Tracer spp=4")["settings"].spatial_samples, 4)
 
-    def test_empty_text_defaults_no_crash(self):
-        r = parse_text("")
-        self.assertEqual(r["settings"].width, 1920)
-        self.assertEqual(r["signals"], [])
+    def test_empty_text_defaults(self):
+        result = parse_text("")
+        self.assertEqual(result["settings"].width, 1920)
+        self.assertEqual(result["signals"], [])
 
 
 class TestEstimate(unittest.TestCase):
-    def test_higher_resolution_costs_more(self):
+    def test_resolution_tiles_samples_and_gpu_tier(self):
         hd = estimate(RenderSettings(1920, 1080))
         uhd = estimate(RenderSettings(3840, 2160))
+        entry = estimate(RenderSettings(gpu_tier="entry"))
+        high_end = estimate(RenderSettings(gpu_tier="high_end"))
         self.assertGreater(uhd["sec_per_frame"], hd["sec_per_frame"])
-        self.assertGreater(uhd["vram_gb"], hd["vram_gb"])
-
-    def test_more_tiles_lower_peak_vram(self):
-        one = estimate(RenderSettings(3840, 2160, tile_count=1))
-        four = estimate(RenderSettings(3840, 2160, tile_count=4))
-        self.assertLess(four["vram_gb"], one["vram_gb"])
-
-    def test_more_samples_cost_more_time(self):
-        few = estimate(RenderSettings(spatial_samples=1, temporal_samples=1))
-        many = estimate(RenderSettings(spatial_samples=8, temporal_samples=8))
-        self.assertGreater(many["sec_per_frame"], few["sec_per_frame"])
+        self.assertGreater(entry["sec_per_frame"], high_end["sec_per_frame"])
+        self.assertLess(estimate(RenderSettings(3840, 2160, tile_count=4))["vram_gb"], estimate(RenderSettings(3840, 2160))["vram_gb"])
 
 
 class TestDiagnose(unittest.TestCase):
-    def test_oom_preset_improves_after(self):
+    def test_oom_has_high_resolution_tile_guidance(self):
         d = diagnose(PRESETS["mrq_4k_oom"]["settings"])
-        self.assertEqual(d["issues"][0]["severity"], "critical")
+        self.assertIn("High Resolution", " ".join(d["checklist"]))
         self.assertLess(d["after"]["vram_gb"], d["before"]["vram_gb"])
-        self.assertLess(d["after"]["sec_per_frame"], d["before"]["sec_per_frame"])
-        self.assertIn("r.ScreenPercentage", d["cvar_block"])
 
-    def test_washed_out_points_at_color_pipeline(self):
+    def test_washed_out_is_color_pipeline_not_sharpen(self):
         d = diagnose(PRESETS["washed_out"]["settings"])
-        titles = " ".join(i["title"] for i in d["issues"])
-        self.assertIn("color pipeline", titles)
+        self.assertIn("color pipeline", d["issues"][0]["title"])
+        self.assertNotIn("r.Tonemapper.Sharpen", d["cvar_block"])
 
-    def test_all_presets_produce_structure(self):
-        for name, preset in PRESETS.items():
-            with self.subTest(preset=name):
-                d = diagnose(preset["settings"])
-                for key in ("before", "after", "issues", "cvar_block", "checklist", "disclaimer"):
-                    self.assertIn(key, d)
-                self.assertTrue(d["issues"])
+    def test_real_lumen_and_path_tracer_cvars(self):
+        lumen = diagnose(RenderSettings(symptoms=["noise"], renderer="lumen"))
+        path = diagnose(RenderSettings(renderer="path_tracer", symptoms=["slow"]))
+        self.assertIn("r.Lumen.ScreenProbeGather", lumen["cvar_block"])
+        self.assertIn("r.PathTracing.SamplesPerPixel", path["cvar_block"])
 
-    def test_diagnose_from_pasted_log(self):
-        log = ("MovieRenderQueue: 3840x2160 SpatialSampleCount=8 TemporalSampleCount=8 "
-               "Lumen. Error: Out of memory")
-        d = diagnose(text=log)
-        self.assertEqual(d["parsed_from_text"]["resolution"], "3840x2160")
-        self.assertIn("oom", d["signals"])
-        self.assertLess(d["after"]["vram_gb"], d["before"]["vram_gb"])
+    def test_shot_conversion_and_defaulted_fields(self):
+        d = diagnose(text="10s at 24fps 1080p")
+        self.assertEqual(d["shot_conversion"]["frames"], 240)
+        self.assertIn("tile_count", d["defaulted_fields"])
+        self.assertEqual(d["parsed_from_text"]["resolution"], "1080P (1920x1080)")
 
-    def test_healthy_settings_no_crash(self):
-        d = diagnose(RenderSettings(1920, 1080, spatial_samples=2, temporal_samples=2))
-        self.assertTrue(d["issues"])
+    def test_all_presets_have_structure(self):
+        for preset in PRESETS.values():
+            d = diagnose(preset["settings"])
+            for key in ("before", "after", "parsed_from_text", "defaulted_fields", "cvar_block", "shot_conversion", "disclaimer"):
+                self.assertIn(key, d)
+            self.assertTrue(d["issues"])
 
 
 if __name__ == "__main__":

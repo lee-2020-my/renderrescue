@@ -1,0 +1,33 @@
+# Changelog
+
+## v0.2 — 2026-12-13 (built with Shelled AI)
+
+Imported this repo into Shelled AI and iterated there, then exported, verified
+locally (11 unit tests pass), and merged back. Fixes from an independent
+review of v0.1:
+
+- Pasting a log no longer leaks state from a previously clicked preset case,
+  and re-diagnosing no longer overwrites manual form edits. The page now shows
+  which fields were parsed from text vs. defaulted/manual.
+- Browser-side log parsing now matches the Python engine: VRAM GB/GiB,
+  8K/2K/UHD/720p, ResolutionX/Y, SamplesPerPixel/spp, TileCountX/Y, flicker,
+  Chinese keywords, DXGI_ERROR_DEVICE_HUNG, GPU Crashed / D3D Device Removed,
+  texture pool over budget.
+- UE5 correctness: washed-out output is treated as a color pipeline issue
+  (OCIO / tonemapper / exposure) — `r.Tonemapper.Sharpen` is explicitly not
+  recommended as a color fix. MRQ Tile Count is documented under High
+  Resolution (value 2 = 2×2 tiles), not Anti-Aliasing. Lumen noise and Path
+  Tracer cases now emit real CVar blocks.
+- Estimates: GPU tier selector affects time estimates, Before/After parameter
+  table shown next to the numbers, and a plain-language shot conversion
+  (10s at 24fps = 240 frames: X hours → Y hours). JS estimate mirrors
+  `engine.py` coefficients; tiles lower peak VRAM with a small time overhead.
+- "Coming soon / not connected" badges moved from the hero to a roadmap
+  section. Local diagnosis history added.
+
+## v0.1 — 2026-12-13
+
+Day 1 prototype: pure-Python diagnosis engine (log/MRQ parsing, VRAM and
+seconds/frame estimates, ranked issues, CVar block), single-file no-login
+demo page with 4 one-click failure cases, 13 unit tests. Deployed to GitHub
+Pages and linked from the Merry Shipmas dashboard. Peer feedback given 2/2.
