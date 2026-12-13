@@ -33,7 +33,11 @@ function invalidate() {
   $("parse-note").textContent = "";
 }
 
-function editLog() {
+function editLog(event) {
+  // A replay has no private log to reparse; keep its inputs as form values.
+  if (event && replay && !replay.preset) {
+    for (const key of Object.values(fields)) manual.add(key);
+  }
   replay = null;
   const { values } = parse_fields($("log").value);
   for (const [id, key] of Object.entries(fields)) {
