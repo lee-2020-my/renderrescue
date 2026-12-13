@@ -139,6 +139,10 @@ class AuditParserTests(unittest.TestCase):
     def test_separate_faults_and_negation(self):
         for text, expected in [
             ("Not crashing now but noisy", ["noise"]),
+            ("didn’t crash, just noisy", ["noise"]),
+            ("it didn't crash, just noisy", ["noise"]),
+            ("it did not crash, just noisy", ["noise"]),
+            ("hasn't crashed", []),
             ("not out of video memory", []),
             ("Texture pool within budget", []),
             ("TEXTURE POOL OVER 323 MiB BUDGET", ["texture_pool"]),

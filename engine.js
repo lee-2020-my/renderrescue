@@ -304,7 +304,7 @@ parse_fields = function flx_parse_fields (text) {
     for (stub19_itr = 0; stub19_itr < stub18_seq.length; stub19_itr += 1) {
         name = stub18_seq[stub19_itr];
         pattern = SYMPTOMS[name];
-        negative = (("(?:\\b(?:no|not|without|never)\\s+(?:(?:longer|more|any|crashing)\\s+)*|\u6ca1\u6709|\u6ca1\u518d|\u6ca1|\u65e0|\u4e0d\u518d|\u4e0d\u662f|\u4e0d)" + "(?:") + pattern) + ")";
+        negative = (("(?:\\b(?:no|not|without|never|(?:did|do|does|is|was|has|have|had)n['\u2019]t)\\s+(?:(?:longer|more|any|crashing)\\s+)*|\u6ca1\u6709|\u6ca1\u518d|\u6ca1|\u65e0|\u4e0d\u518d|\u4e0d\u662f|\u4e0d)" + "(?:") + pattern) + ")";
         source = (_pyfunc_op_equals(name, "crash"))? (remove(SYMPTOMS["gpu_fault"], text)) : (text);
         if (_pyfunc_truthy(search(pattern, remove(negative, source)))) {
             _pymeth_append.call(signals, name);
